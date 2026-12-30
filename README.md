@@ -11,7 +11,7 @@ The orange notes in the PDF mark what the authors still have to decide or supply
 | `main.tex`, `sections/` | Manuscript source |
 | `references.bib` | 93 references, all cited |
 | `tables/` | Tables written by `scripts/build_tables.py`; do not edit |
-| `figures/` | Plots written by `scripts/build_figures.py`, and two diagrams with their TikZ source |
+| `figures/` | Plots written by `scripts/build_figures.py`, and the two model diagrams, each as PDF and as editable Visio file (`.vsdx`) |
 | `highlights.docx` | Highlights, a separate Word file as Elsevier asks |
 | `data/` | The values behind every table and plot, exported from `TS_MoE` |
 | `scripts/` | Export, tables, figures and checks |
@@ -22,7 +22,14 @@ The orange notes in the PDF mark what the authors still have to decide or supply
 latexmk -pdf main.tex
 ```
 
-The diagrams are compiled separately, for example `pdflatex -output-directory /tmp/diagram figures/fig_denoiser.tex`. Use a new output folder each time, because TeX prefers an old copy of the source that it finds there.
+## Change the diagrams
+
+Figs. 1 and 2 exist as `figures/fig_architecture` and `figures/fig_denoiser`. There are two ways to change them:
+
+- In Visio: edit the `.vsdx` file and export it as PDF under the same name. All shapes and labels are native, and the page has the printed size (164.5 mm wide).
+- In the script: change `scripts/build_diagrams.py` and run `python scripts/build_diagrams.py`. It needs `pdflatex` with TikZ and txfonts, and it overwrites both PDFs and both Visio files, including changes made in Visio.
+
+Labels in the PDFs are set by LaTeX, labels in the Visio files are plain text in Times New Roman, so formulas look slightly different. LibreOffice opens the Visio files too, but draws larger arrowheads and shifts some subscripts.
 
 ## Update the numbers
 
@@ -61,6 +68,6 @@ Text:
 
 - The guide of the target journal decides on the length of the abstract (now 247 words), the number of keywords (now six) and the required statements. It has not been checked yet, because no journal has been chosen.
 - Highlights: three to five bullets of at most 85 characters each, uploaded as a separate file.
-- Editorial Manager cannot process subfolders, nor two files that differ only in their extension. Before uploading, put all files in one folder, adapt the paths, and leave out the TikZ sources of the diagrams.
+- Editorial Manager cannot process subfolders, nor two files that differ only in their extension. Before uploading, put all files in one folder, adapt the paths, and leave out the Visio files, which have the same names as the PDFs.
 - The declaration of competing interests is also requested as a separate form.
 - A graphical abstract is optional. Elsevier does not accept one made with general-purpose AI image tools.

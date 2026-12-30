@@ -2,8 +2,7 @@
 
 Usage: python scripts/build_figures.py
 
-The two schematic figures are TikZ sources (figures/fig_architecture.tex and
-figures/fig_denoiser.tex) and are compiled separately.
+The two model diagrams (Figs. 1 and 2) come from scripts/build_diagrams.py.
 """
 import csv
 import os

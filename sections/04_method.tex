@@ -3,7 +3,7 @@
 
 \subsection{Overview}
 
-Fig.~\ref{fig:arch} shows the model. The history is normalized with its own statistics and split into a trend part and a seasonal part. A channel-independent module maps both parts to the base forecast $\mYb$. A context encoder computes one token per variable, $\mV\in\R^{C\times d}$, and a summary vector $\vh\in\R^{d}$, and a descriptor module computes six statistics of the window. The residual branch uses these quantities to generate a scaled residual by reversing a short diffusion process. The forecast is
+Fig.~\ref{fig:arch}a shows the model. The history is normalized with its own statistics and split into a trend part and a seasonal part. A channel-independent module maps both parts to the base forecast $\mYb$. A context encoder computes one token per variable, $\mV\in\R^{C\times d}$, and a summary vector $\vh\in\R^{d}$, and a descriptor module computes six statistics of the window. The residual branch uses these quantities to generate a scaled residual by reversing a short diffusion process. The forecast is
 \begin{equation}
 \mYh=\mathcal N^{-1}\Bigl(\mYb+\alpha\,\sigma_r\,\frac1M\sum_{m=1}^{M}\mUh_0^{(m)}\Bigr),
 \label{eq:forecast}
@@ -13,7 +13,7 @@ where $\mathcal N^{-1}$ undoes the window normalization, $\alpha\in(0,1)$ is a g
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
-\caption{Architecture of CoDeF. The base forecast (top) is channel-independent and trained by the point loss only. The residual branch (shaded) receives the base forecast, the variate tokens and the summary through a stop-gradient, denoises the scaled residual in $K$ steps and returns it through the gate $\alpha$ and the scale $\sigma_r$. [Diagram drawn with the help of Claude (Anthropic).]}
+\caption{Architecture of CoDeF. (a) The channel-independent base forecast $\mYb$ is trained by the point loss only. The residual branch receives $\mYb$, the variate tokens $\mV$ and the summary $\vh$ through a stop-gradient. It generates the scaled residual with a mixture of four experts and adds it to $\mYb$ through the gate $\alpha$ and the scale $\sigma_r$. (b) The diffusion process runs on the scaled residual of the base forecast. (c) The router adds a learned score to a prior score computed from six statistics, which raise (blue lines) or lower (red line with minus sign) the score of an expert. The step gate shifts the scores with the diffusion time $t$. $\loss_{\mathrm{critic}}$ is optional. The curves are schematic. [Diagram drawn with the help of Claude (Anthropic).]}
 \label{fig:arch}
 \end{figure}
 
@@ -56,7 +56,7 @@ where $\mathbf p_c$ is a linear projection of the last and the mean patch state.
 \subsection{Diffusion on the scaled residual}
 \label{sec:residual}
 
-The diffusion process operates on
+The diffusion process (Fig.~\ref{fig:arch}b) operates on
 \begin{equation}
 \mU_0=\frac{\mYn-\sg[\mYb]}{\sigma_r},
 \label{eq:residual}
@@ -76,7 +76,7 @@ We assume that patterns of different kind are best learned at different noise le
 \subsection{Pattern-specialized denoiser}
 \label{sec:denoiser}
 
-The denoiser (Fig.~\ref{fig:denoiser}) treats each variable as a token. A linear map lifts the noisy residual of each variable to width $d$ and adds it to the variate token, $\mH^{(0)}=\mV+\mU_t^{\top}\mW_{\!r}$. The condition $\vc=\MLP([\mathbf e(t);\vh])$ joins a sinusoidal embedding of the time with the summary. Each of the $N$ blocks computes
+The denoiser (Fig.~\ref{fig:denoiser}a) treats each variable as a token. A linear map lifts the noisy residual of each variable to width $d$ and adds it to the variate token, $\mH^{(0)}=\mV+\mU_t^{\top}\mW_{\!r}$. The condition $\vc=\MLP([\mathbf e(t);\vh])$ joins a sinusoidal embedding of the time with the summary. Each of the $N$ blocks computes
 \begin{equation}
 \begin{aligned}
 \mH'&=\mH+\mathbf g_1\odot\sum_{e=1}^{4}w_e(t)\,\mathcal E_e\bigl(\widetilde{\mH},\mU_t,\mV\bigr), &
@@ -90,11 +90,11 @@ where the shifts $\bm\beta$, scales $\bm\gamma$ and gates $\mathbf g$ are linear
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_denoiser.pdf}
-\caption{Pattern-specialized denoiser. Every expert sees the modulated tokens, the noisy state $\mathbf U_t$ and the variate tokens $\mathbf V$. The step-level weights $w_e(t)$ come from the router and the step gate. [Diagram drawn with the help of Claude (Anthropic).]}
+\caption{Pattern-specialized denoiser. (a) Each of the $N$ blocks modulates the tokens with the condition $\vc$ (purple), weights the outputs of the four experts with the step-level weights $w_e(t)$ of the router and the step gate, and applies a feed-forward network (FFN). LN is layer normalization. (b)--(e) Every expert reads the noisy state $\mU_t$ in its own way and combines it with the modulated tokens $\widetilde{\mH}$ and the variate tokens $\mV$. The curves are schematic. [Diagram drawn with the help of Claude (Anthropic).]}
 \label{fig:denoiser}
 \end{figure}
 
-The four experts differ in how they read the noisy residual $\mU_t$.
+The four experts (Fig.~\ref{fig:denoiser}b--e) differ in how they read the noisy residual $\mU_t$.
 
 \paragraph{Trend expert} It maps the residual of each variable to width $d$ through a two-layer network with a bottleneck of $r=\clip(d/2,16,64)$ units and adds a linear projection of three statistics: the mean, the difference between the last and the first value, and the least-squares slope. With $\mZ_1$ denoting this embedding,
 \begin{equation}
@@ -123,7 +123,7 @@ where $\mZ_3=\LN(\widetilde{\mH}+\mV+\mathbf A_3[\operatorname{mean}(\mU_t);\ope
 \subsection{Regime router and step-aware gate}
 \label{sec:router}
 
-The router decides from the history how much weight each expert receives. It uses six statistics of the normalized window, each averaged over the variables: the lag-one autocorrelation $\phi_{\mathrm{ac}}$; the share $\phi_{\mathrm{sp}}$ of spectral energy, without the zero frequency, in the largest 5\% of the frequencies; the standard deviation $\phi_{\mathrm{df}}$ of first differences relative to that of the series; the squashed excess kurtosis $\phi_{\mathrm{ku}}$; the mean absolute correlation $\phi_{\mathrm{co}}$ between variables; and the share $\phi_{\mathrm{ze}}$ of values close to zero. \ref{app:router} gives the definitions. The same statistics computed once on the training split form a dataset profile $\vphi_{\mathrm{prof}}$.
+The router (Fig.~\ref{fig:arch}c) decides from the history how much weight each expert receives. It uses six statistics of the normalized window, each averaged over the variables: the lag-one autocorrelation $\phi_{\mathrm{ac}}$; the share $\phi_{\mathrm{sp}}$ of spectral energy, without the zero frequency, in the largest 5\% of the frequencies; the standard deviation $\phi_{\mathrm{df}}$ of first differences relative to that of the series; the squashed excess kurtosis $\phi_{\mathrm{ku}}$; the mean absolute correlation $\phi_{\mathrm{co}}$ between variables; and the share $\phi_{\mathrm{ze}}$ of values close to zero. \ref{app:router} gives the definitions. The same statistics computed once on the training split form a dataset profile $\vphi_{\mathrm{prof}}$.
 
 The statistics define a prior score for each expert,
 \begin{equation}
