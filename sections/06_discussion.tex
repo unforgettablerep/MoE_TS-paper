@@ -1,0 +1,27 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the evidence supports}
+
+The experiments give a clear answer for the residual branch and a mixed one for the parts inside it. A correction learned on top of a channel-independent forecast is valuable when the variables share structure that the base forecast cannot use. On ECL, with 321 related customers, removing the branch raises the MSE by 19\% at $H=96$, an effect many times larger than the variation between seeds. On ETTm1 and Weather the branch changes little on the same hardware. The gate reflects this difference. It stays almost closed on Exchange, ETTm1 and ETTh2 and opens on ECL, Solar, Illness and CESNET, and the correction acts mostly on the low third of the frequencies.
+
+The evidence does not separate the contributions of the four experts, the statistical prior, the learned routing, the critics and the expert-specific time sampling. Their individual effects are close to the variation between runs, and equal weights perform about as well as learned ones. The routing weights differ between datasets in mostly plausible ways, but this does not lower the error measurably. A smaller model with a base forecast, one gated residual branch and few reverse steps would probably reach a similar accuracy. The sensitivity study points in the same direction, since one or two reverse steps are as good as eight at $H=96$.
+
+The two selection criteria lead to different conclusions about the ranking of the model. On the same 36 settings the mean MSE rank of CoDeF moves by 1.9 positions between them, about twice the distance between the second and the fifth model in that comparison. The criterion thus has a larger effect on the ranking than the differences between four strong baselines. We recommend reporting, next to any other result, the result of a selection that uses validation data only.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+\paragraph{Selection and configuration} The main results use configurations that were chosen on test data, and each setting has its own. Path, routing mode, critic and normalization vary between settings, so the 48 results do not describe one fixed model. The validation-based control removes the first problem in part. It covers 40 settings, comes from an earlier stage of the search and has no counterpart for PEMS.
+
+\paragraph{Untrained context modules} The gradient shield leaves the modules that produce the variate tokens and the summary vector at their initial values (Section~\ref{sec:bounded}). Router, gate and denoiser therefore work with random projections of the history. The variant without the shield trains these modules and is better on three of four datasets on the same hardware. The reported accuracy may understate what the architecture can do, and conclusions about routing may change once its input is learned.
+
+\paragraph{Baselines} The baselines were not tuned for every setting with the budget that CoDeF received, and their values on some datasets differ from published ones in both directions. The comparison with published values in \ref{app:published} is less favourable to CoDeF. In our code window normalization is fixed for the baselines, whereas the search could switch it off for CoDeF on ECL and PEMS. The comparison contains no diffusion model and no mixture-of-experts forecaster, although these are the closest relatives of CoDeF.
+
+\paragraph{Randomness} The main results come from one seed. The standard deviation over three seeds is between 0.1\% and 1.5\% of the MSE on the four datasets where we measured it. Margins of this size, as on CESNET and ETTh1, should not be read as differences between models.
+
+\paragraph{Ablation} Most variants were run once. The tuned reference favours the full model because it was selected, and the reruns that avoid this bias cover four datasets at one horizon. Number of attention heads and numerical precision also differ between the search and the ablation runs.
+
+\paragraph{Data handling} The test loader drops the last incomplete batch, and the batch size differs between datasets. The CESNET subnet and its log-transformed variables were chosen with statistics that include validation and test data.
+
+\paragraph{Cost and scope} At inference the model takes 9 to 36 times as long as iTransformer, and it needs the most memory on ECL. Although it samples from a conditional distribution, we use the samples only through their mean. The calibration of the samples was not evaluated, and the results say nothing about probabilistic forecasting.

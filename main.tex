@@ -1,0 +1,118 @@
+% CoDeF manuscript, Elsevier article class.
+% Build: latexmk -pdf main.tex
+\documentclass[preprint,3p,times]{elsarticle}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage{graphicx}
+\usepackage[ruled,linesnumbered,vlined]{algorithm2e}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{lineno}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- switches
+\newif\ifdraftnotes
+\draftnotestrue      % \draftnotesfalse hides all notes to the authors
+\newif\iflinenumbers
+\linenumbersfalse    % \linenumberstrue switches on line numbers for review
+
+\definecolor{notecolor}{HTML}{A34A1E}
+\newcommand{\authornote}[1]{\ifdraftnotes{\color{notecolor}\small[Author note: #1]}\fi}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\mX}{\mathbf{X}}
+\newcommand{\mXn}{\widetilde{\mathbf{X}}}
+\newcommand{\mY}{\mathbf{Y}}
+\newcommand{\mYn}{\widetilde{\mathbf{Y}}}
+\newcommand{\mYh}{\widehat{\mathbf{Y}}}
+\newcommand{\mYb}{\widehat{\mathbf{Y}}_{\mathrm{b}}}
+\newcommand{\mT}{\mathbf{T}}
+\newcommand{\mS}{\mathbf{S}}
+\newcommand{\mV}{\mathbf{V}}
+\newcommand{\mU}{\mathbf{U}}
+\newcommand{\mUh}{\widehat{\mathbf{U}}}
+\newcommand{\mQ}{\mathbf{Q}}
+\newcommand{\mQh}{\widehat{\mathbf{Q}}}
+\newcommand{\mH}{\mathbf{H}}
+\newcommand{\mZ}{\mathbf{Z}}
+\newcommand{\mW}{\mathbf{W}}
+\newcommand{\vh}{\mathbf{h}}
+\newcommand{\vc}{\mathbf{c}}
+\newcommand{\vw}{\mathbf{w}}
+\newcommand{\vwb}{\bar{\mathbf{w}}}
+\newcommand{\vphi}{\bm{\phi}}
+\newcommand{\veps}{\bm{\varepsilon}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\LN}{\operatorname{LN}}
+\newcommand{\MLP}{\operatorname{MLP}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\loss}{\mathcal{L}}
+
+\newcommand{\tablefont}{\fontsize{7.4}{9.2}\selectfont}
+\setlength{\belowcaptionskip}{4pt}        % space between a caption and the table below it
+\renewcommand{\appendixname}{Appendix}   % the class adds a second space
+\SetAlFnt{\small}
+\SetAlCapFnt{\small}
+\SetAlCapNameFnt{\small}
+\SetKwInOut{Input}{Input}
+\SetKwInOut{Output}{Output}
+
+\journal{[target Elsevier journal]}
+\biboptions{sort&compress}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{CoDeF: Pattern-specialized mixture-of-experts residual diffusion for multivariate time series forecasting}
+
+\author[a]{[First Author]}
+\author[a]{[Second Author]}
+\author[a,b]{[Corresponding Author]\corref{cor1}}
+\ead{[e-mail of the corresponding author]}
+\cortext[cor1]{Corresponding author.}
+\affiliation[a]{organization={[Department, University]}, city={[City]}, postcode={[Postcode]}, country={[Country]}}
+\affiliation[b]{organization={[Second affiliation, if any]}, city={[City]}, country={[Country]}}
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\begin{keyword}
+Time series forecasting \sep Diffusion models \sep Mixture of experts \sep Residual learning \sep Channel independence \sep Hyperparameter selection
+\end{keyword}
+
+\end{frontmatter}
+
+\iflinenumbers\linenumbers\fi
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_preliminaries}
+\input{sections/04_method}
+\input{sections/05_experiments}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+\input{sections/08_declarations}
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+% The appendices follow the references so that the declaration on generative AI
+% stands immediately before the reference list, as Elsevier asks.
+\appendix
+\makeatletter
+\@addtoreset{table}{section}
+\@addtoreset{figure}{section}
+\makeatother
+\setcounter{table}{0}
+\setcounter{figure}{0}
+\input{sections/09_appendix}
+
+\end{document}

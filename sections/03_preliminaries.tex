@@ -1,0 +1,63 @@
+\section{Preliminaries}
+\label{sec:prelim}
+
+\subsection{Problem statement}
+
+Let $\mX\in\R^{L\times C}$ hold the last $L$ observations of $C$ variables, standardized with the mean and standard deviation of the training split, and let $\mY\in\R^{H\times C}$ hold the next $H$ observations. The task is to learn a function that maps $\mX$ to a forecast $\mYh\in\R^{H\times C}$ with small squared and absolute error. Only $\mX$ is available at inference. Calendar features are not used. Table~\ref{tab:notation} lists the main symbols.
+
+\begin{table}[t]
+\centering
+\caption{Main symbols.}
+\label{tab:notation}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{\hspace{14pt}}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Symbol & Meaning & Symbol & Meaning \\
+\midrule
+$L,H,C$ & look-back length, horizon, number of variables & $\mU_0,\mU_t$ & scaled residual and its noisy state at time $t$ \\
+$\mX,\mY,\mYh$ & history, future values, forecast & $\mQ_t,\mQh_t$ & velocity target and its prediction \\
+$\mXn,\mYn$ & window-normalized history and target & $a_t,b_t,\eta$ & path coefficients and noise scale \\
+$\mT,\mS$ & trend and seasonal part of $\mXn$ & $f_\theta,N$ & denoiser and its number of blocks \\
+$\mYb$ & base forecast (normalized scale) & $\vphi$ & six-dimensional descriptor of a window \\
+$\mV,\vh$ & variate tokens, history summary & $\vwb,\vw(t)$ & window-level and step-level expert weights \\
+$d,d_{\mathrm p}$ & width of the denoiser and of the patch encoder & $\alpha,\sigma_r$ & residual gate and residual scale \\
+$R$ & number of slots in the cross-variate expert & $K,M$ & reverse steps and trajectories per forecast \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Diffusion with velocity prediction}
+\label{sec:prelim-diffusion}
+
+Let $\mU_0$ be a data sample and $\veps\sim\mathcal N(\mathbf 0,\mathbf I)$. A diffusion model connects the sample with scaled noise $\eta\veps$ through the path
+\begin{equation}
+\mU_t=a_t\mU_0+b_t\,\eta\veps ,\qquad t\in[0,1],
+\label{eq:path}
+\end{equation}
+where $a_0=1$, $b_0=0$, $a_1=0$ and $b_1=1$. We use two standard paths. The variance-preserving cosine path has $a_t=\cos(\pi t/2)$ and $b_t=\sin(\pi t/2)$ \cite{song2021sde,salimans2022progressive}. The linear path has $a_t=1-t$ and $b_t=t$ and underlies rectified flow and flow matching \cite{liu2023rectified,lipman2023flow}. In both cases the network predicts a velocity target,
+\begin{equation}
+\mQ_t=
+\begin{cases}
+a_t\,\eta\veps-b_t\,\mU_0 & \text{(cosine path)},\\
+\eta\veps-\mU_0 & \text{(linear path)},
+\end{cases}
+\label{eq:velocity}
+\end{equation}
+which equals $\mathrm d\mU_t/\mathrm dt$ up to the constant $\pi/2$ on the cosine path. A prediction $\mQh_t$ determines estimates of the clean sample and of the noise,
+\begin{equation}
+\bigl(\mUh_0,\widehat{\mathbf E}\bigr)=
+\begin{cases}
+\bigl(a_t\mU_t-b_t\mQh_t,\; b_t\mU_t+a_t\mQh_t\bigr) & \text{(cosine path)},\\
+\bigl(\mU_t-t\,\mQh_t,\; \mU_t+(1-t)\mQh_t\bigr) & \text{(linear path)},
+\end{cases}
+\label{eq:recover}
+\end{equation}
+and the deterministic DDIM update \cite{song2021ddim} moves the state from $t$ to $t'<t$ by
+\begin{equation}
+\mU_{t'}=a_{t'}\mUh_0+b_{t'}\widehat{\mathbf E}.
+\label{eq:ddim}
+\end{equation}
+
+\subsection{Mixture of experts}
+
+A mixture of experts computes $\sum_{e=1}^{E}w_e\,\mathcal E_e(\cdot)$ with non-negative weights that sum to one and are produced by a router \cite{jacobs1991moe,shazeer2017moe}. In a soft mixture all experts contribute. In a sparse mixture only the $k$ experts with the largest scores do.

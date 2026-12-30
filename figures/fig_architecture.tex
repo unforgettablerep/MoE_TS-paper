@@ -1,0 +1,88 @@
+% Overall architecture of CoDeF. Compile with: pdflatex fig_architecture.tex
+\documentclass[border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{ink}{HTML}{191919}
+\definecolor{inksoft}{HTML}{5A5A5A}
+\definecolor{blue}{HTML}{257DE0}
+\definecolor{orange}{HTML}{F47230}
+\definecolor{rule}{HTML}{8A8A8A}
+\begin{document}
+\begin{tikzpicture}[x=1mm, y=1mm,
+  font=\fontsize{7.4}{8.9}\selectfont, text=ink, >={Stealth[length=1.7mm,width=1.4mm]},
+  box/.style={draw=rule, line width=0.5pt, rounded corners=1.2pt, align=center, minimum height=10mm, inner sep=1.5pt, fill=white},
+  base/.style={box, fill=blue!10, draw=blue!75!black},
+  res/.style={box, fill=orange!12, draw=orange!80!black},
+  ctx/.style={box, fill=black!5},
+  train/.style={box, densely dashed, fill=white},
+  op/.style={circle, draw=rule, line width=0.5pt, inner sep=0pt, minimum size=4.2mm, fill=white},
+  flow/.style={->, line width=0.6pt, draw=ink!80},
+  resflow/.style={->, line width=0.9pt, draw=orange!80!black},
+  trainflow/.style={->, line width=0.6pt, draw=inksoft, densely dashed},
+  lab/.style={font=\fontsize{6.8}{8.2}\selectfont, text=inksoft, align=center, inner sep=1pt}]
+
+% background of the residual branch
+\begin{scope}[on background layer]
+  \draw[draw=orange!55, line width=0.5pt, rounded corners=2pt, fill=orange!3] (71,-10) rectangle (145.5,-67);
+\end{scope}
+\node[lab, text=orange!65!black, font=\fontsize{7.4}{8.9}\selectfont\bfseries, anchor=west] at (72,-12.6) {Residual diffusion branch};
+
+% history
+\node[box, minimum width=20mm] (x) at (11,0) {History\\$\mathbf{X}\in\mathbb{R}^{L\times C}$};
+\node[box, minimum width=22mm, minimum height=14mm] (pre) at (11,-21) {Causal window\\normalization and\\split into $\mathbf{T}$, $\mathbf{S}$};
+\draw[flow] (x) -- (pre);
+
+% three readers of the history
+\node[base, minimum width=37mm] (basehead) at (47.5,0) {Channel-independent base:\\linear $+$ spectral $+$ patch heads};
+\node[ctx, minimum width=37mm] (desc) at (47.5,-21) {Six descriptors of the window\\and of the training split};
+\node[ctx, minimum width=37mm] (enc) at (47.5,-42) {Context encoder: variate\\tokens $\mathbf{V}$, summary $\mathbf{h}$};
+\coordinate (bus) at (25,-21);
+\draw[flow] (pre.east) -- (desc.west);
+\draw[flow] (bus) |- (basehead.west);
+\draw[flow] (bus) |- (enc.west);
+
+% output path
+\node[op] (sum) at (141,0) {$+$};
+\node[box, minimum width=17mm] (inv) at (156.5,0) {Inverse\\normalization};
+\node[box, minimum width=17mm] (y) at (156.5,-21) {Forecast\\$\widehat{\mathbf{Y}}\in\mathbb{R}^{H\times C}$};
+\draw[->, line width=0.9pt, draw=blue!75!black] (basehead.east) -- node[above, lab] {base forecast $\widehat{\mathbf{Y}}_{\mathrm{b}}$} (sum.west);
+\draw[flow] (sum) -- (inv);
+\draw[flow] (inv) -- (y);
+
+% residual branch
+\node[res, minimum width=24mm] (router) at (87,-22) {Regime router\\and step gate};
+\node[res, minimum width=25mm] (gate) at (122.3,-22) {Residual gate $\alpha$,\\residual scale $\sigma_{r}$};
+\node[op] (mul) at (141,-22) {$\times$};
+\node[res, minimum width=24mm] (den) at (87,-42) {Mixture-of-experts\\denoiser $f_{\theta}$ (Fig.~2)};
+\node[res, minimum width=25mm] (avg) at (122.3,-42) {Mean over $M$\\antithetic paths};
+\node[res, minimum width=24mm] (state) at (87,-60) {State $\mathbf{U}_{t}$, started\\from $\pm\eta\,\boldsymbol{\varepsilon}$ at $t=1$};
+\draw[flow] (desc.east |- router.west) -- node[above, lab, pos=0.32] {$\boldsymbol{\phi}$} (router.west);
+\draw[flow] (enc.east) -- (den.west);
+\node[lab, anchor=south] at (68.5,-41.8) {sg};
+\draw[flow] (71.6,-42) |- ($(router.west)+(0,-2.6)$);
+\fill[ink!80] (71.6,-42) circle (0.45mm);
+\draw[flow] (router) -- node[right, lab] {$\mathbf{w}(t)$} (den);
+\draw[flow] (router) -- node[above, lab] {$\mathbf{h},\boldsymbol{\phi},\bar{\mathbf{w}}$} (gate);
+\draw[flow] (gate) -- (mul);
+\draw[resflow] (den) -- node[above, lab] {$\widehat{\mathbf{U}}_{0}$} (avg);
+\draw[resflow] (avg.east) -| (mul.south);
+\draw[resflow] (mul) -- (sum);
+\draw[flow] ($(state.north)+(-5,0)$) -- ($(den.south)+(-5,0)$);
+\draw[flow] ($(den.south)+(5,0)$) -- node[right, lab] {DDIM update,\\$K$ steps} ($(state.north)+(5,0)$);
+
+% training-only path
+\node[train, minimum width=20mm] (target) at (11,-60) {Normalized\\target $\widetilde{\mathbf{Y}}$};
+\node[train, minimum width=33mm] (resid) at (45.5,-60) {Detached, scaled residual\\$\mathbf{U}_{0}=(\widetilde{\mathbf{Y}}-\mathrm{sg}[\widehat{\mathbf{Y}}_{\mathrm{b}}])/\sigma_{r}$};
+\draw[trainflow] (target) -- (resid);
+\draw[trainflow] (resid) -- (state);
+\node[lab, anchor=south] at (66.5,-59.7) {add};
+\node[lab, anchor=north] at (66.5,-60.3) {noise};
+\node[lab, anchor=west] at (107,-55.5) {solid: training and inference};
+\node[lab, anchor=west] at (107,-59.5) {dashed: training only};
+\node[lab, anchor=west] at (107,-63.5) {sg: stop-gradient};
+\end{tikzpicture}
+\end{document}

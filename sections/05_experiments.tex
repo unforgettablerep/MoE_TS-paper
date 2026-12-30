@@ -1,0 +1,219 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\label{sec:setup}
+
+\paragraph{Datasets} We use twelve public datasets (Table~\ref{tab:datasets}). The four ETT datasets contain load and oil temperature of two electricity transformers at hourly and 15-minute resolution \cite{zhou2021informer}. Weather holds meteorological indicators, ECL the electricity consumption of 321 customers, Exchange the daily exchange rates of eight countries, and Illness weekly reports of influenza-like illness; all four are used in the form of \cite{wu2021autoformer}. Solar contains the output of 137 photovoltaic plants \cite{lai2018lstnet}. PEMS03 and PEMS08 contain road traffic flow from the PeMS sensor network \cite{chen2001pems} as prepared for SCINet \cite{liu2022scinet}. CESNET comes from CESNET-TimeSeries24, which records traffic statistics of a national research network \cite{koumar2025cesnet}. We use one institution-level subnet with 18 variables at ten-minute resolution.
+
+The CESNET subnet was picked automatically among subnets with complete and active records. The filter also required that validation and test splits have similar variance, and the choice of variables that are log-transformed used statistics of all three splits. This makes the dataset more regular than an arbitrary subnet, for every model alike.
+
+Series are split chronologically and standardized with the statistics of the training split. The look-back length is $L=96$, except for Illness ($L=36$).
+
+\begin{table}[t]
+\centering
+\caption{Datasets. The split column gives the numbers of time steps or the proportions of training, validation and test data.}
+\label{tab:datasets}
+\footnotesize
+\begin{tabular}{@{}llrrlll@{}}
+\toprule
+Dataset & Domain & Variables & Time steps & Interval & Split & Horizons \\
+\midrule
+ETTh1, ETTh2 & Electricity transformers & 7 & 17,420 & 1 h & 8640 / 2880 / 2880 & 96, 192, 336, 720 \\
+ETTm1, ETTm2 & Electricity transformers & 7 & 69,680 & 15 min & 34,560 / 11,520 / 11,520 & 96, 192, 336, 720 \\
+Weather & Meteorology & 21 & 52,696 & 10 min & 7:1:2 & 96, 192, 336, 720 \\
+ECL & Electricity consumption & 321 & 26,304 & 1 h & 7:1:2 & 96, 192, 336, 720 \\
+Exchange & Exchange rates & 8 & 7,588 & 1 day & 7:1:2 & 96, 192, 336, 720 \\
+Solar & Solar power & 137 & 52,560 & 10 min & 7:1:2 & 96, 192, 336, 720 \\
+Illness & Influenza-like illness & 7 & 966 & 1 week & 7:1:2 & 24, 36, 48, 60 \\
+CESNET & Network traffic & 18 & 40,298 & 10 min & 7:1:2 & 96, 192, 336, 720 \\
+PEMS03 & Road traffic flow & 358 & 26,208 & 5 min & 6:2:2 & 12, 24, 48, 96 \\
+PEMS08 & Road traffic flow & 170 & 17,856 & 5 min & 6:2:2 & 12, 24, 48, 96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Baselines} The main comparison includes TimePro \cite{ma2025timepro}, TimeBridge \cite{liu2025timebridge}, S-Mamba \cite{wang2025smamba}, iTransformer \cite{liu2024itransformer}, PatchTST \cite{nie2023patchtst}, Crossformer \cite{zhang2023crossformer} and DLinear \cite{zeng2023dlinear}. TimesNet \cite{wu2023timesnet} is added in the cost comparison and in the case study. On Solar, the values of S-Mamba, iTransformer, PatchTST, Crossformer and DLinear equal those reported in \cite{wang2025smamba}, and we take those of TimePro from its paper. TimeBridge has no published Solar result at $L=96$, so its cells are empty. On the other datasets the baseline values differ from published ones by $-5.0\%$ to $+4.9\%$ in MSE when averaged over settings, depending on the model, and by much more in some settings. \ref{app:published} compares the two sources. The baselines were not tuned for each setting with the budget that CoDeF received. \authornote{The repository stores the baseline errors in a workbook without logs or a source for each value. State here who ran the baselines, with which code and settings, or rerun them.}
+
+\paragraph{Metrics and tests} We report mean squared error (MSE) and mean absolute error (MAE) on standardized data, averaged over test windows, horizon steps and variables. The test loader drops the last incomplete batch (batch sizes 16 to 128), a common practice that can change the reported errors \cite{qiu2024tfb}. Models are compared over settings by mean ranks. We use the Friedman test \cite{friedman1937ranks} with the correction of Iman and Davenport \cite{iman1980approximations}, the Nemenyi critical difference, and pairwise Wilcoxon signed-rank tests \cite{wilcoxon1945individual} with Holm's correction \cite{holm1979simple}, all at the 5\% level, as recommended by Dem\v{s}ar \cite{demsar2006statistical}.
+
+\paragraph{Implementation} The model is trained with AdamW \cite{loshchilov2019adamw}, a cosine learning-rate schedule after one warm-up epoch (two on Illness) and gradient clipping at 1.0, for at most 15 epochs (20 on PEMS, 25 on Illness). Training stops when the validation loss has not improved for five epochs (seven on Illness), and the checkpoint with the lowest validation loss is evaluated. The main experiments use one seed (2023) and an NVIDIA L4 GPU with PyTorch 2.8. Ablation, sensitivity, cost and case study were run on an NVIDIA A100 GPU with 40~GB and PyTorch 2.14.
+
+\paragraph{Hyperparameter search} Eighteen hyperparameters are tuned separately for each dataset and horizon with Optuna \cite{akiba2019optuna}, using the tree-structured Parzen estimator \cite{bergstra2011tpe} and Hyperband pruning \cite{li2018hyperband}. They include discrete options of Section~\ref{sec:method}, namely the diffusion path, the routing mode and the critic. Window normalization is searched on ECL and PEMS, switched off on Solar and switched on elsewhere. The selected models therefore differ in more than their size. Of the 48 configurations, 28 use the linear path and 20 the cosine path, 17 use top-2 routing, 19 train without critics, and 11 work without window normalization (all settings of Solar and PEMS03 and three of PEMS08). \ref{app:space} lists the search space and all selected values.
+
+\subsection{Two criteria for selecting configurations}
+\label{sec:selection}
+
+The search behind the main results ranked its trials by MSE on the test split. Early stopping inside a trial used the validation loss only, but the choice among trials used test data, and the index of the selected trial reaches 288 (median 48). Errors obtained this way are optimistic \cite{cawley2010overfitting}. They show what the architecture can reach within the search space if the best configuration is known, and they are no estimate of the error on new data. We call these results \emph{test-selected}.
+
+As a control we keep, for the 40 settings without PEMS, the trial with the lowest validation loss. We call these results \emph{validation-selected}. They were recorded at an earlier stage of the search, so the difference between the two sets reflects the criterion and the additional trials together. One decision in the control still relied on test results: window normalization stays on for Illness, although the validation loss prefers it off. Section~\ref{sec:valselected} compares the two criteria.
+
+\subsection{Main results}
+\label{sec:main}
+
+\begin{table}[t]
+\centering
+\caption{Forecasting errors averaged over the four horizons of each dataset, with test-selected configurations of CoDeF. Bold marks the lowest and underlining the second lowest value at three decimals. The last row counts the settings, out of 48, in which a model has the lowest error at three decimals, ties included. $\dagger$: published values of the baselines; no result of TimeBridge at $L=96$.}
+\label{tab:main}
+\tablefont\setlength{\tabcolsep}{2.7pt}
+\input{tables/main_avg}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_margins.pdf}
+\caption{Error of CoDeF (test-selected) relative to the best baseline in each of the 48 settings. Within a dataset, horizons run from short (top) to long (bottom). Blue: lower error than every baseline. Orange: at least one baseline is better.}
+\label{fig:margins}
+\end{figure}
+
+Table~\ref{tab:main} gives averages over horizons and Table~\ref{tab:full} all 48 settings. With test-selected configurations CoDeF has the lowest average MSE on nine of the twelve datasets and, before rounding, the lowest average MAE on nine. In the single settings it has the lowest MSE in 27 cases and is among the two best models in 36. For MAE the counts are 21 and 34. (These counts use unrounded errors of CoDeF. The last row of Table~\ref{tab:main} counts ties at three decimals and is slightly larger.)
+
+The margins differ between datasets (Fig.~\ref{fig:margins}). They are largest on Solar, where the average MSE is 15.9\% below that of TimePro, on Illness (10.8\% below S-Mamba), on PEMS08 (10.0\%) and on PEMS03 (7.2\% below S-Mamba). On ETTh1, ETTh2, ETTm2 and Exchange they lie between 1.2\% and 3.9\%. On CESNET the margin is 0.4\%, less than the variation between seeds that we measure in Section~\ref{sec:ablation}. CoDeF does not lead on Weather, where Crossformer has the lowest MSE and CoDeF is 5.5\% above it, on ECL, where four baselines have lower average MSE and the gap to TimeBridge is 4.0\%, and on ETTm1, where TimeBridge is ahead by 1.1\% in MSE.
+
+The average hides variation within datasets. On Illness CoDeF leads for $H=24$, 36 and 60 but is 15.3\% behind S-Mamba for $H=48$. The series has only 966 time steps, so results of single runs on it call for caution. On Solar the advantage in MSE holds at all horizons, whereas three baselines have lower MAE for $H=96$. Over all settings with both models, the MSE of CoDeF is on average 4.4\% lower than that of TimeBridge, 5.4\% lower than that of S-Mamba and 6.6\% lower than that of TimePro. The medians are 1.5\%, 3.9\% and 2.2\%, so a few settings account for much of the average improvement.
+
+Two observations qualify the gains on the traffic data. First, seven of the eight configurations selected on PEMS03 and PEMS08 work without window normalization, which preserves the absolute level of signals with a strong daily cycle. In our code every baseline with such a normalization keeps it on by default. Part of the gain may therefore come from this choice and not from the residual branch. Second, the published errors of iTransformer on PEMS03 are lower than those in Table~\ref{tab:main} (average MSE 0.113 instead of 0.148). Against the published values the margin on this dataset shrinks from 7.2\% to 1.3\%. On ETTh1 the lead disappears when the published values of TimePro are used. \ref{app:published} gives the full comparison.
+
+\subsection{Statistical comparison}
+\label{sec:stats}
+
+\begin{table}[t]
+\centering
+\caption{Mean ranks over 44 settings with results of all eight models (test-selected CoDeF; Solar excluded), wins and losses of CoDeF, and Holm-adjusted $p$-values of two-sided Wilcoxon signed-rank tests against CoDeF. The Nemenyi critical difference is 1.58.}
+\label{tab:significance}
+\footnotesize
+\input{tables/significance}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_ranks.pdf}
+\caption{Mean ranks over 44 settings. The band starts at the rank of test-selected CoDeF and has the width of the critical difference; models outside it differ significantly from CoDeF under the Nemenyi test. The open marker shows the mean rank of CoDeF with validation-selected configurations over the 36 settings for which it is available.}
+\label{fig:ranks}
+\end{figure}
+
+Ranks are computed over the 44 settings in which all eight models have a value, which excludes Solar. The Friedman test rejects equal performance for MSE ($\chi^2=114.1$, $F=25.3$, $p=4.2\times10^{-27}$) and MAE ($\chi^2=107.7$, $F=23.1$, $p=4.9\times10^{-25}$). CoDeF has the best mean rank on both metrics (Table~\ref{tab:significance}, Fig.~\ref{fig:ranks}), followed by TimeBridge. Its distance exceeds the critical difference for every baseline except TimeBridge. The pairwise tests are significant for all seven baselines, with the smallest margin against TimeBridge (28 wins and 16 losses in MSE, $p=0.0019$).
+
+Horizons of one dataset are not independent. We therefore repeated the tests with the eleven dataset averages as blocks. CoDeF keeps the best mean ranks (1.64 for MSE and 1.55 for MAE), the critical difference grows to 3.17, and only iTransformer, DLinear and Crossformer remain outside it. All pairwise tests stay below 0.05 after correction, with a largest $p$ of 0.032 for TimeBridge in MSE.
+
+These tests measure how consistent the differences are across datasets. They say nothing about the optimism that comes from choosing configurations on test data.
+
+\subsection{Effect of the selection criterion}
+\label{sec:valselected}
+
+\begin{table}[t]
+\centering
+\caption{CoDeF under the two selection criteria on the ten datasets without PEMS. Counts use unrounded errors over 40 settings. Ranks and tests use the 36 settings with results of all eight models (critical difference 1.75).}
+\label{tab:selection}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Test-selected} & \multicolumn{2}{c}{Validation-selected} \\
+\cmidrule(lr){2-3} \cmidrule(l){4-5}
+ & MSE & MAE & MSE & MAE \\
+\midrule
+Settings with the lowest error (of 40) & 22 & 18 & 7 & 6 \\
+Settings among the two lowest (of 40) & 30 & 29 & 14 & 14 \\
+Mean rank among eight models & 2.03 & 2.11 & 3.94 & 3.89 \\
+Baselines with significantly higher error (of 7) & 7 & 7 & 2 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:selection} compares the two criteria. With validation-selected configurations CoDeF has the lowest MSE in 7 of 40 settings instead of 22, and its mean MSE rank over 36 settings moves from 2.03 to 3.94. Only Crossformer and DLinear remain significantly worse. CoDeF then no longer leads. The baseline values are the same under both criteria and the MSE of CoDeF is higher in every setting of the control, so the mean MSE rank of a baseline can only improve. TimeBridge therefore ranks at 3.44 or better, ahead of CoDeF. In MAE the control is worse in all but two of the 36 settings, which gives at most 3.81 for TimeBridge against 3.89 for CoDeF.
+
+Two effects contribute to the difference. In 19 of the 40 settings the final configuration also has a lower validation loss than the control, which reflects the additional trials. In the other 21 it has a higher validation loss and would not have been chosen without test data. The most extreme case is Exchange at $H=720$, where the validation loss rises from 0.559 to 1.096 while the test MSE falls by 0.293 to 0.821. Its validation split contains only 41 windows. On Illness the conflict concerns a discrete option. For $H=36$ the validation loss prefers no normalization (0.220 against 0.234), but the test MSE is then 4.92 instead of 1.43.
+
+On several of these benchmarks the validation split is a poor guide to the test split, and a large search over many options can amplify the mismatch. We regard the validation-selected results as the fairer estimate of what CoDeF achieves when it is tuned without test data. The test-selected results show the best case found in this search space. \authornote{Only the summary of the control is stored in the repository, and it does not cover PEMS. Repeat the selection by validation loss for all 48 settings, ideally with several seeds, and make it the main table.}
+
+\subsection{Ablation study}
+\label{sec:ablation}
+
+\begin{table}[t]
+\centering
+\caption{Relative change of the error in percent when one component is removed or replaced; positive values favour the full model. Left: mean over ETTm1, Exchange, Weather, ECL, Solar and CESNET at $H=96$ and $336$, against the result found by the search. Right: against a full model retrained in the same environment with the same seed, $H=96$. Dashes: not run at both horizons, or no critics in the full model (Weather and ECL). The last row gives the standard deviation of the full model over three seeds in percent of its mean.}
+\label{tab:ablation}
+\tablefont\setlength{\tabcolsep}{4.2pt}
+\input{tables/ablation}
+\end{table}
+
+Table~\ref{tab:ablation} removes or replaces one component at a time, and \ref{app:ablation} lists the errors in each setting. The two halves of the table use different references. The left half compares single runs of the variants with the result that the search had selected for the full model at the time. A selected minimum is lower than a typical rerun, so small positive changes are expected there even for a component without effect. The runs also differ in hardware, in the number of attention heads (four in the search, eight in the ablation) and in numerical precision. Solar is a special case. Later trials lowered its reference errors by a further 8.4\% and 16.7\%, and 18 of the 20 runs of the first ten variants already beat the reference used here. The table therefore also gives means without Solar. The right half avoids these problems, because it compares each variant with a full model that was retrained in the same environment. It is available for four datasets at $H=96$, and there the full model has three seeds.
+
+\paragraph{Residual branch} Removing it raises MSE by 4.4\% on average against the tuned reference, with higher error in nine of twelve settings. The effect is concentrated on ECL (19.0\% at $H=96$ and 9.1\% at $H=336$) and on Exchange at $H=336$ (12.1\%). On the same hardware the ECL result is confirmed at 18.7\%. CESNET changes by 1.2\%, about one standard deviation between seeds, and ETTm1 and Weather do not benefit. ECL has 321 variables, and the base forecast cannot relate them to each other.
+
+\paragraph{Gate and scale} Removing both raises MSE by 3.4\% on average, with higher error in ten of twelve settings and an increase of 20.3\% on Exchange at $H=336$. On the same hardware the increase is 2.9\% on ETTm1, four times the seed standard deviation, and 1.7\% on CESNET. The two mechanisms matter where the residual is hard to predict and an unbounded correction does harm.
+
+\paragraph{Experts, prior and routing} On ETTm1, Weather and CESNET no variant that removes one expert, removes the prior or replaces the router by uniform weights is worse than the full model by more than 0.3\%. On Weather all of them are better than the rerun, by up to 3.6\%. The rerun with this seed is 0.8\% above the three-seed mean, which explains only part of the difference. On ECL, where the seed standard deviation is 0.13\%, removing a single expert raises MSE by between 0.4\% and 1.0\%, with the largest values for the cross-variate and the spectral expert. These changes are small next to the 18.7\% for the whole branch. A possible reason is that all experts see the variate tokens and the shared condition, so that the others can compensate for a missing one. Uniform weights change MSE on ECL by only 0.1\%, less than the switch from soft to top-2 routing (1.1\%). The data do not show a gain in accuracy from learned routing over equal weights.
+
+\paragraph{Critics, path and time sampling} Removing the critics alone or together with the pattern losses, replacing path and sampler by the linear path with Heun steps, and sampling training times uniformly change the same-hardware MSE by between $-2.6\%$ and $+0.7\%$, without a consistent sign. Five of the twelve reference configurations already use the linear path, and four already train without critics.
+
+\paragraph{Gradient shield} Without the shield the modules that compute $\mV$ and $\vh$ are trained (Section~\ref{sec:bounded}). On the same hardware the MSE then falls on Weather (4.5\%), CESNET (2.1\%) and ECL (0.7\%) and rises on ETTm1 (1.2\%). Against the tuned reference it rises on Solar (9.5\%) and Exchange (2.1\%), for which no rerun exists. The shield thus protects some datasets and costs accuracy on others. A variant that shields only the base forecast and trains the context encoder would separate the two effects. It has not been run.
+
+In summary, the ablation supports the residual branch on data with many related variables and the gate and scale as a safeguard. It does not establish a benefit of the statistical prior, the learned routing, the critics or the expert-specific time sampling at the resolution of these experiments.
+
+\subsection{Sensitivity to hyperparameters}
+\label{sec:sensitivity}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_sensitivity.pdf}
+\caption{Sensitivity to five hyperparameters at $H=96$: reverse steps $K$, noise scale $\eta$, number of slots $R$, router temperature $\tau$ and critic weight $\lambda_{\mathrm c}$. Points are means over three seeds and bars show one standard deviation. Triangles mark the reference values. The vertical axis is shared within a row.}
+\label{fig:sensitivity}
+\end{figure}
+
+Fig.~\ref{fig:sensitivity} varies five hyperparameters around the tuned configuration on four datasets with three seeds each. In 16 of the 20 sweeps the mean MSE varies by at most 1\%. Averaged over the datasets, the range is 2.9\% for the noise scale and at most 0.6\% for each of the other four. The noise scale matters mainly on ECL, where $\eta=0.75$ and $\eta=1$ raise the MSE by 4.7\% and 9.1\% over the value at $\eta=0.1$, while values between 0.1 and 0.5 are equivalent. At this horizon one or two reverse steps are as accurate as four or eight.
+
+\subsection{Computational cost}
+\label{sec:cost}
+
+\begin{table}[t]
+\centering
+\caption{Cost of inference on one A100 GPU with batch size 32: parameters in millions, latency in milliseconds per batch and peak memory in megabytes. The MSE of CoDeF belongs to the timed configuration, the MSE of the baselines is that of Table~\ref{tab:full}.}
+\label{tab:efficiency}
+\tablefont\setlength{\tabcolsep}{3.1pt}
+\input{tables/efficiency}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_scaling.pdf}
+\caption{Latency per batch and peak memory at inference against the number of variables (batch size 16, $L=H=96$). The datasets are ETTm1, CESNET, Weather, Solar, ECL and Traffic, with 7, 18, 21, 137, 321 and 862 variables. The baselines use their own configuration for each dataset.}
+\label{fig:scaling}
+\end{figure}
+
+All models were timed on the same GPU without other load, with ten warm-up and 30 measured iterations. CoDeF runs here in a reduced configuration, the fastest of four candidates whose test MSE exceeds that of the base candidate by at most 1.5\%. It uses eight denoiser evaluations per forecast. TimePro and S-Mamba are missing because their compiled extensions were not available in this environment.
+
+Table~\ref{tab:efficiency} shows the price of the reverse process. On the three smaller datasets a batch takes 23 to 34~ms, against 2.5 to 4.8~ms for TimeBridge, iTransformer and PatchTST and 37 to 39~ms for TimesNet. On ECL at $H=336$ CoDeF needs 94.6~ms and 2.1~GB, more than any other model. There the latency is roughly proportional to the number of denoiser evaluations: the base candidate with 16 evaluations takes 183.2~ms, and a candidate with four takes 51.5~ms at an MSE that is 1.8\% higher. On the smaller datasets the trajectories run in parallel, and only the number of reverse steps matters.
+
+Fig.~\ref{fig:scaling} varies the number of variables from 7 to 862, the size of the Traffic dataset \cite{wu2021autoformer}, which is used only in this test. The latency of CoDeF grows by a factor of 1.47, from 34.5 to 50.8~ms, so most of it does not depend on the number of variables. Its memory at 862 variables is 932~MB, below iTransformer, PatchTST and Crossformer and above TimeBridge. In absolute terms only Crossformer is slower at this size.
+
+\subsection{Behaviour of the router and the gate}
+\label{sec:mechanism}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_mechanism.pdf}
+\caption{Routing and gating on eight datasets ($H=96$; Illness $H=24$), averaged over windows from the start of the test split. (a) Mean weight of each expert. (b) Mean residual gate $\alpha$ with one standard deviation. (c) Change of the spectral error of the final forecast relative to the base forecast in the lower, middle and upper third of the frequencies; negative values are improvements.}
+\label{fig:mechanism}
+\end{figure}
+
+Fig.~\ref{fig:mechanism} looks inside the model. These measurements use checkpoints that were trained for this analysis and are not those behind Table~\ref{tab:main}.
+
+The mean expert weights in Fig.~\ref{fig:mechanism}(a) differ between datasets, mostly in plausible ways. The trend expert receives 0.69 of the weight on Weather. The cross-variate and the spectral expert share 0.70 on ECL, and the cross-variate and the burst expert share 0.72 on CESNET. Less plausible is the weight of 0.51 for the spectral expert on Exchange, a dataset with little periodicity. Exchange, ETTh2 and Illness use top-2 routing, and there two experts have zero weight in every window. The router then selects a pair of experts per dataset and does not switch between windows.
+
+The gate in Fig.~\ref{fig:mechanism}(b) stays between 0.06 and 0.07 on Exchange, ETTm1 and ETTh2, where the base forecast is hard to improve, and opens to between 0.23 and 0.37 on Solar, ECL, Illness and CESNET. Fig.~\ref{fig:mechanism}(c) shows what the correction achieves. It reduces the error in the lower third of the frequencies by about 11\% on ECL and Solar, by 7\% on Weather and by 4\% to 5\% on Illness and CESNET, and leaves Exchange and ETTm1 unchanged. In the upper two thirds the reductions stay below 5\% everywhere and below 1\% on five datasets. The residual branch mainly corrects levels and slow components. Improvements at high frequencies, where bursts would show, are small.
+
+\subsection{Case study: network traffic}
+\label{sec:case}
+
+\begin{table}[t]
+\centering
+\caption{Case study on CESNET. Burst MSE is measured on the 10\% of test windows with the highest true peak in the number of flows. Peak error is the mean absolute difference between predicted and true maximum. Recall and F1 refer to alarms at the 90th percentile of the true flows. Coupling is one minus the mean absolute error of the correlations between flows, bytes and destination ports.}
+\label{tab:cesnet}
+\footnotesize
+\input{tables/cesnet}
+\end{table}
+
+Operators of a network care about bursts and about whether predicted flows, bytes and ports move together, and average errors do not show either. Table~\ref{tab:cesnet} therefore adds task-specific measures for seven models on CESNET. CoDeF uses a configuration from an earlier stage of the search, so its errors are higher than in Table~\ref{tab:full}.
+
+CoDeF does not lead in this comparison. TimesNet has the lowest MSE and MAE at all three horizons, TimeBridge also has lower MSE than CoDeF at each of them, and CoDeF has the highest burst MSE of all models at $H=96$. The mean peak error exceeds 2.9 standard deviations for every model. Crossformer has the smallest peak error and the highest recall, but its overall MSE is the highest, which suggests that it predicts large values too often. CoDeF does best on the coupling measure. It is second or tied for second behind PatchTST at the shorter horizons and first at $H=336$, and its value changes by less than 0.01 between horizons. On this dataset the model preserves relations between variables well and has no advantage in anticipating bursts. \authornote{TimesNet outperforms CoDeF here but is absent from the main comparison. Add it to Table~\ref{tab:main}.}

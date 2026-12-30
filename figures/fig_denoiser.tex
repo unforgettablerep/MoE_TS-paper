@@ -1,0 +1,81 @@
+% One denoiser block with the four experts. Compile with: pdflatex fig_denoiser.tex
+\documentclass[border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{ink}{HTML}{191919}
+\definecolor{inksoft}{HTML}{5A5A5A}
+\definecolor{blue}{HTML}{257DE0}
+\definecolor{orange}{HTML}{F47230}
+\definecolor{aqua}{HTML}{00B894}
+\definecolor{yellow}{HTML}{F2A600}
+\definecolor{rule}{HTML}{8A8A8A}
+\begin{document}
+\begin{tikzpicture}[x=1mm, y=1mm,
+  font=\fontsize{7.4}{8.9}\selectfont, text=ink, >={Stealth[length=1.7mm,width=1.4mm]},
+  box/.style={draw=rule, line width=0.5pt, rounded corners=1.2pt, align=center, minimum height=10mm, inner sep=1.5pt, fill=white},
+  ctx/.style={box, fill=black!5},
+  expert/.style={box, minimum width=59mm, minimum height=12.4mm, align=left, text width=55.4mm, inner sep=1.7mm},
+  op/.style={circle, draw=rule, line width=0.5pt, inner sep=0pt, minimum size=4.2mm, fill=white},
+  flow/.style={->, line width=0.6pt, draw=ink!80},
+  cond/.style={->, line width=0.6pt, draw=inksoft, densely dashed},
+  lab/.style={font=\fontsize{6.8}{8.2}\selectfont, text=inksoft, align=center, inner sep=1pt}]
+
+\begin{scope}[on background layer]
+  \draw[draw=black!30, line width=0.5pt, rounded corners=2pt, fill=black!1] (23,12) rectangle (152.4,-63.5);
+\end{scope}
+\node[lab, anchor=south east, font=\fontsize{7.4}{8.9}\selectfont] at (151.9,-63) {block repeated $N$ times};
+
+% inputs
+\node[ctx, minimum width=19mm] (ut) at (10,-7) {State $\mathbf{U}_{t}$,\\tokens $\mathbf{V}$};
+\node[ctx, minimum width=19mm] (h0) at (10,-28) {$\mathbf{H}^{(0)}=$\\$\mathbf{V}+\mathbf{U}_{t}^{\top}\mathbf{W}_{r}$};
+\node[ctx, minimum width=19mm] (c) at (10,-56) {Condition $\mathbf{c}$ from\\step $t$ and $\mathbf{h}$};
+\draw[flow] (ut) -- (h0);
+
+% block
+\node[box, minimum width=11mm] (ln1) at (31.5,-28) {Adaptive\\LN};
+\draw[flow] (h0) -- (ln1);
+\node[expert, fill=blue!10, draw=blue!75!black] (e1) at (73,0) {\textbf{Trend expert}\\low-rank projection of $\mathbf{U}_{t}$; mean, drift and slope;\\sigmoid-gated MLP};
+\node[expert, fill=orange!12, draw=orange!80!black] (e2) at (73,-15.5) {\textbf{Spectral expert}\\real FFT over the horizon; complex matrix $\mathbf{W}_{f}$ that\\mixes frequencies; inverse FFT; MLP};
+\node[expert, fill=aqua!12, draw=aqua!75!black] (e3) at (73,-31) {\textbf{Cross-variate expert}\\$R$ learned slots attend to the $C$ variate tokens, the\\variates attend to the slots; feed-forward layer};
+\node[expert, fill=yellow!14, draw=yellow!80!black] (e4) at (73,-46.5) {\textbf{Burst expert}\\depthwise convolutions with dilation 1, 2 and 4;\\mean, deviation and peak pooling; SwiGLU};
+\draw[line width=0.6pt, draw=ink!80] (ln1.east) -- (40.3,-28);
+\foreach \e in {e1,e2,e3,e4} \draw[flow] (40.3,-28) |- (\e.west);
+\draw[line width=0.6pt, draw=ink!80] (ut.east) -- (40.3,-7);
+\fill[ink!80] (40.3,-7) circle (0.45mm);
+
+\node[op] (sum) at (113.6,-23.25) {$\Sigma$};
+\foreach \e/\k in {e1/1,e2/2,e3/3,e4/4} {
+  \node[op] (m\k) at (106.9,0 |- \e) {$\times$};
+  \draw[flow] (\e.east) -- (m\k);
+}
+\draw[flow] (m1.east) -| (sum.north);
+\draw[flow] (m2.east) -- ++(1.5,0) |- ($(sum.west)+(0,0.9)$);
+\draw[flow] (m3.east) -- ++(1.5,0) |- ($(sum.west)+(0,-0.9)$);
+\draw[flow] (m4.east) -| (sum.south);
+\foreach \k in {1,2,3,4} \node[lab, anchor=south] at ($(m\k.north)+(0,0.1)$) {$w_{\k}(t)$};
+
+\node[op] (add1) at (123.8,-23.25) {$+$};
+\draw[flow] (sum) -- node[above, lab] {$\mathbf{g}_{1}$} (add1);
+\node[box, minimum width=11mm] (ffn) at (135.4,-23.25) {Adaptive\\LN, FFN};
+\draw[flow] (add1) -- (ffn);
+\node[op] (add2) at (149,-23.25) {$+$};
+\draw[flow] (ffn) -- node[above, lab, pos=0.42] {$\mathbf{g}_{2}$} (add2);
+\draw[flow] (21.3,-28) |- (100,9.3) -| (add1.north);
+\fill[ink!80] (21.3,-28) circle (0.45mm);
+\draw[flow] (127.3,-23.25) |- (135.4,-13.5) -| (add2.north);
+\fill[ink!80] (127.3,-23.25) circle (0.45mm);
+\node[ctx, minimum width=14.5mm] (out) at (161.8,-23.25) {LN and\\linear head};
+\draw[flow] (add2) -- (out);
+\node[lab, text=ink, font=\fontsize{7.4}{8.9}\selectfont] (v) at (161.8,-37) {velocity\\prediction $\widehat{\mathbf{Q}}_{t}$};
+\draw[flow] (out) -- (v);
+
+% conditioning
+\draw[cond] (c.east) -| (ln1.south);
+\draw[cond] (31.5,-56) -| (118.7,-24.2);
+\draw[cond] (118.7,-56) -| (ffn.south);
+\end{tikzpicture}
+\end{document}
