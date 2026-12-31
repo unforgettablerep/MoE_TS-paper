@@ -166,13 +166,12 @@ Fig.~\ref{fig:sensitivity} varies five hyperparameters around the tuned configur
 \subsection{Computational cost}
 \label{sec:cost}
 
-\begin{table}[t]
+\begin{figure}[t]
 \centering
-\caption{Cost of inference on one A100 GPU with batch size 32: parameters in millions, latency in milliseconds per batch and peak memory in megabytes. The MSE of CoDeF belongs to the timed configuration, the MSE of the baselines is that of Table~\ref{tab:full}.}
-\label{tab:efficiency}
-\tablefont\setlength{\tabcolsep}{3.1pt}
-\input{tables/efficiency}
-\end{table}
+\includegraphics[width=\textwidth]{figures/fig_efficiency.pdf}
+\caption{MSE against inference time per batch of 32 windows on one A100 GPU (logarithmic scale). The area of a bubble is proportional to the peak memory at inference, which is printed below the name of the model. The MSE of CoDeF belongs to the timed configuration, the MSE of the baselines is that of Table~\ref{tab:full}. The lower left corner is best.}
+\label{fig:efficiency}
+\end{figure}
 
 \begin{figure}[t]
 \centering
@@ -181,9 +180,11 @@ Fig.~\ref{fig:sensitivity} varies five hyperparameters around the tuned configur
 \label{fig:scaling}
 \end{figure}
 
-All models were timed on the same GPU without other load, with ten warm-up and 30 measured iterations. CoDeF runs here in a reduced configuration, the fastest of four candidates whose test MSE exceeds that of the base candidate by at most 1.5\%. It uses eight denoiser evaluations per forecast. TimePro and S-Mamba are missing because their compiled extensions were not available in this environment.
+All models were timed on the same GPU without other load, with ten warm-up and 30 measured iterations. CoDeF runs here in a reduced configuration, the fastest of four candidates whose test MSE exceeds that of the base candidate by at most 1.5\%. It uses eight denoiser evaluations per forecast. TimePro and S-Mamba are missing because their compiled extensions were not available in this environment. TimesNet was timed too, but the benchmark has no error for it. It is therefore listed only in Table~\ref{tab:efficiency} in \ref{app:cost}, together with the number of parameters and a fourth task, CESNET at $H=96$.
 
-Table~\ref{tab:efficiency} shows the price of the reverse process. On the three smaller datasets a batch takes 23 to 34~ms, against 2.5 to 4.8~ms for TimeBridge, iTransformer and PatchTST and 37 to 39~ms for TimesNet. On ECL at $H=336$ CoDeF needs 94.6~ms and 2.1~GB, more than any other model. There the latency is roughly proportional to the number of denoiser evaluations: the base candidate with 16 evaluations takes 183.2~ms, and a candidate with four takes 51.5~ms at an MSE that is 1.8\% higher. On the smaller datasets the trajectories run in parallel, and only the number of reverse steps matters.
+Fig.~\ref{fig:efficiency} sets accuracy against cost and shows the price of the reverse process. On ETTm1, Weather and CESNET a batch takes 23 to 34~ms, against 2.5 to 4.8~ms for TimeBridge, iTransformer and PatchTST and 37 to 39~ms for TimesNet. On ECL at $H=336$ CoDeF needs 94.6~ms and 2.1~GB, more than any other model. The higher cost does not bring higher accuracy here. In all four tasks TimeBridge is faster, needs less memory and has a lower MSE than the timed configuration, and on ECL the same holds for iTransformer. The final configurations of Table~\ref{tab:full} were not timed. Their MSE is 0.6\% to 4.3\% lower, which is enough to pass TimeBridge only on CESNET.
+
+On ECL the latency is roughly proportional to the number of denoiser evaluations: the base candidate with 16 evaluations takes 183.2~ms, and a candidate with four takes 51.5~ms at an MSE that is 1.8\% higher. On the smaller datasets the trajectories run in parallel, and only the number of reverse steps matters.
 
 Fig.~\ref{fig:scaling} varies the number of variables from 7 to 862, the size of the Traffic dataset \cite{wu2021autoformer}, which is used only in this test. The latency of CoDeF grows by a factor of 1.47, from 34.5 to 50.8~ms, so most of it does not depend on the number of variables. Its memory at 862 variables is 932~MB, below iTransformer, PatchTST and Crossformer and above TimeBridge. In absolute terms only Crossformer is slower at this size.
 

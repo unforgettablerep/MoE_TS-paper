@@ -122,3 +122,16 @@ Table~\ref{tab:ablationcells} contains the errors from which Table~\ref{tab:abla
 Table~\ref{tab:published} compares the baseline values of this paper with published ones on the ten datasets for which both exist. Averaged over settings the differences are moderate and have different signs. Some datasets deviate strongly. The values used here are clearly higher than the published ones for iTransformer and DLinear on both PEMS datasets and for Crossformer on ETTm2. They are clearly lower for DLinear on ETTh2 and ETTm2, for Crossformer on ECL, Exchange and both PEMS datasets, and for PatchTST on PEMS08.
 
 We repeated the count of first places with both sources, for CoDeF and the five baselines that have published values on all ten datasets (40 settings). With the values used in this paper CoDeF has the lowest MSE in 26 settings and the lowest MAE in 21. With the published values the counts are 22 and 19. If each baseline is represented by the lower of its two values, they are 19 and 15. The averages change as follows. Against the best published value CoDeF remains ahead in MSE on ETTh2 (by 4.4\%), ETTm2 (0.5\%), Exchange (1.8\%), Solar (15.9\%), PEMS03 (1.3\%) and PEMS08 (10.8\%). It is behind on ETTh1 (0.1\%), ETTm1 (0.3\%), Weather (0.7\%) and ECL (5.5\%).
+
+\section{Cost of inference}
+\label{app:cost}
+
+\begin{table}[t]
+\centering
+\caption{Cost of inference on one A100 GPU with batch size 32: parameters in millions, latency in milliseconds per batch and peak memory in megabytes. The MSE of CoDeF belongs to the timed configuration, the MSE of the baselines is that of Table~\ref{tab:full}. The benchmark has no error for TimesNet.}
+\label{tab:efficiency}
+\tablefont\setlength{\tabcolsep}{3.1pt}
+\input{tables/efficiency}
+\end{table}
+
+Table~\ref{tab:efficiency} contains the values of Fig.~\ref{fig:efficiency}, the number of parameters, and the task and the model that the figure leaves out.

@@ -64,6 +64,8 @@ Experiments:
 4. The reference and the variants of the ablation differ in attention heads and numerical precision, and most variants have one seed (Section 5.6).
 5. Three controls are missing: a homogeneous denoiser of the same size, a residual branch trained by regression without diffusion, and a branch without any path between variables. They decide whether the paper can claim a benefit of specialized experts, of diffusion and of relations between variables (Section 6.4). Run them on ECL, Solar and PEMS with several seeds.
 
+6. The timed configuration of CoDeF is an intermediate one with a higher MSE than the main table, and TimeBridge beats it in time, memory and MSE on all four tasks (Section 5.8). Time the final configurations on the A100.
+
 Text:
 
 1. Authors, affiliations, target journal, CRediT roles, funding, competing interests and the address of the code.

@@ -372,6 +372,17 @@ span = lambda models, digits: "{} to {}".format(*(f(g(latency(d, m) for d in thr
 expect(EXPERIMENTS, f"a batch takes {span(['CoDeF'], 0)} ms, against {span(['TimeBridge', 'iTransformer', 'PatchTST'], 1)} ms for TimeBridge, iTransformer and PatchTST and {span(['TimesNet'], 0)} ms for TimesNet")
 expect(EXPERIMENTS, f"On ECL at $H=336$ CoDeF needs {f(latency('ECL', 'CoDeF'))} ms and {f(float(cost['ECL', 'CoDeF']['peak_infer_vram_mb']) / 1000)} GB, more than any other model.",
        all(latency("ECL", "CoDeF") > latency(d, m) and float(cost["ECL", "CoDeF"]["peak_infer_vram_mb"]) > float(r["peak_infer_vram_mb"]) for (d, m), r in cost.items() if d == "ECL" and m != "CoDeF"))
+tasks = {"ETTm1": 96, "Weather": 96, "CESNET": 96, "ECL": 336}
+error = lambda d, m: float(cost[d, m]["converged_mse"]) if m == "CoDeF" else bench[d, tasks[d]][m][0]
+profile = lambda d, m: (latency(d, m), float(cost[d, m]["peak_infer_vram_mb"]), error(d, m))
+ahead = {d: {m for m in ("TimeBridge", "iTransformer", "PatchTST", "Crossformer", "DLinear") if all(x < y for x, y in zip(profile(d, m), profile(d, "CoDeF")))} for d in tasks}
+expect(EXPERIMENTS, "In all four tasks TimeBridge is faster, needs less memory and has a lower MSE than the timed configuration, and on ECL the same holds for iTransformer.",
+       ahead == {"ETTm1": {"TimeBridge"}, "Weather": {"TimeBridge"}, "CESNET": {"TimeBridge"}, "ECL": {"TimeBridge", "iTransformer"}})
+expect(DISCUSSION, "In all four tasks that we timed, TimeBridge is cheaper and more accurate than the timed configuration", all("TimeBridge" in v for v in ahead.values()))
+final = {d: bench[d, h]["CoDeF"][0] for d, h in tasks.items()}
+drop = [100 * (1 - final[d] / error(d, "CoDeF")) for d in tasks]
+expect(EXPERIMENTS, f"Their MSE is {f(min(drop))}\\% to {f(max(drop))}\\% lower, which is enough to pass TimeBridge only on CESNET.", [d for d in tasks if final[d] < error(d, "TimeBridge")] == ["CESNET"])
+expect(EXPERIMENTS, "TimesNet was timed too, but the benchmark has no error for it.", all("TimesNet" in {m for d, m in cost} and "TimesNet" not in row for row in bench.values()))
 candidate = {(r["dataset"], r["candidate"][:2]): r for r in bt.read("codef_candidates.csv")}
 few, many = candidate["ECL", "C3"], candidate["ECL", "C0"]
 expect(EXPERIMENTS, f"the base candidate with {many['nfe']} evaluations takes {f(many['infer_ms_per_batch'])} ms, and a candidate with {WORDS[int(few['nfe'])]} takes {f(few['infer_ms_per_batch'])} ms "
