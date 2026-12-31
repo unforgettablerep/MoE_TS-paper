@@ -372,25 +372,51 @@ span = lambda models, digits: "{} to {}".format(*(f(g(latency(d, m) for d in thr
 expect(EXPERIMENTS, f"a batch takes {span(['CoDeF'], 0)} ms, against {span(['TimeBridge', 'iTransformer', 'PatchTST'], 1)} ms for TimeBridge, iTransformer and PatchTST and {span(['TimesNet'], 0)} ms for TimesNet")
 expect(EXPERIMENTS, f"On ECL at $H=336$ CoDeF needs {f(latency('ECL', 'CoDeF'))} ms and {f(float(cost['ECL', 'CoDeF']['peak_infer_vram_mb']) / 1000)} GB, more than any other model.",
        all(latency("ECL", "CoDeF") > latency(d, m) and float(cost["ECL", "CoDeF"]["peak_infer_vram_mb"]) > float(r["peak_infer_vram_mb"]) for (d, m), r in cost.items() if d == "ECL" and m != "CoDeF"))
-curve = defaultdict(dict)
+
+# --------------------------------------------------------------------- look-back
+study = defaultdict(dict)
 for r in bt.read("lookback.csv"):
-    curve[r["dataset"], r["model"]][int(r["seq_len"])] = (float(r["mse"]), r["best_epoch"])
-lengths, others = [48, 96, 192, 336, 720], ["S-Mamba", "TimeMixer", "PatchTST", "iTransformer"]
-at = lambda d, m, n: curve[d, m][n][0]
-place = lambda d, n: 1 + sum(at(d, m, n) < at(d, "CoDeF", n) for m in others)
+    study[r["dataset"], r["model"]][int(r["seq_len"])] = r
+lengths, others, studied = [48, 96, 192, 336, 720], ["S-Mamba", "TimeMixer", "PatchTST", "iTransformer"], ("ETTm1", "Weather")
+value = lambda d, m, n, column="mse": float(study[d, m][n][column] or "nan")
+own = lambda d, n, digits=3: f(value(d, "CoDeF", n), digits)
+before = lambda d, n, column="mse": {m for m in others if value(d, m, n) < value(d, "CoDeF", n, column)}
+steps = {(d, m): [value(d, m, n, "learning_rate") / value(d, m, 48, "learning_rate") for n in lengths] for d in studied for m in ["CoDeF", *others]}
+expect(EXPERIMENTS, "which halve the learning rate of TimeMixer from $L=336$ on and that of S-Mamba on Weather from $L=192$ on.",
+       {k: v for k, v in steps.items() if set(v) != {1}} == {**{(d, "TimeMixer"): [1, 1, 1, 0.5, 0.5] for d in studied}, ("Weather", "S-Mamba"): [1, 1, 0.5, 0.5, 0.5]})
+shift = {(m, d): max(abs(value(d, m, 96, e) / bench[d, 96][m][i] - 1) for i, e in enumerate(("mse", "mae"))) for d in studied for m in others if m in bench[d, 96]}
+largest = max(shift, key=shift.get)
+expect(EXPERIMENTS, f"The errors of the other three at $L=96$ differ from Table~\\ref{{tab:full}} by up to {f(100 * shift[largest])}\\% ({largest[0]} on {largest[1]})", len(shift) == 6)
 gpu = [float(r["mse"]) for r in bt.read("sensitivity.csv") if (r["dataset"], r["horizon"], r["parameter"], r["value"]) == ("ETTm1", "96", "noise_scale", "0.1")]
-check = at("ETTm1", "CoDeF reference run", 96)
+check = value("ETTm1", "CoDeF reference run", 96)
 expect(EXPERIMENTS, f"Its MSE of {f(check, 3)} lies within the range of the three GPU runs ({f(min(gpu), 3)} to {f(max(gpu), 3)}).", len(gpu) == 3 and min(gpu) <= check <= max(gpu))
-expect(EXPERIMENTS, "All five models improve up to $L=192$ and change by at most 3\\% beyond it.",
-       all(at("ETTm1", m, 48) > at("ETTm1", m, 96) > at("ETTm1", m, 192) and max(abs(at("ETTm1", m, n) / at("ETTm1", m, 192) - 1) for n in (336, 720)) < 0.03 for m in ["CoDeF", *others]))
-expect(EXPERIMENTS, f"The MSE of CoDeF falls from {f(at('ETTm1', 'CoDeF', 48), 3)} at $L=48$ to {f(at('ETTm1', 'CoDeF', 336), 3)} at $L=336$ and rises to {f(at('ETTm1', 'CoDeF', 720), 3)} at $L=720$.",
-       sorted(lengths, key=lambda n: at("ETTm1", "CoDeF", n))[0] == 336)
+expect(EXPERIMENTS, "On ETTm1 all five models improve up to $L=192$ and change by at most 3\\% beyond it.",
+       all(value("ETTm1", m, 48) > value("ETTm1", m, 96) > value("ETTm1", m, 192) and max(abs(value("ETTm1", m, n) / value("ETTm1", m, 192) - 1) for n in (336, 720)) < 0.03 for m in ["CoDeF", *others]))
+for d, opening in (("ETTm1", "The"), ("Weather", "On Weather the")):
+    expect(EXPERIMENTS, f"{opening} MSE of CoDeF falls from {own(d, 48)} at $L=48$ to {own(d, 336)} at $L=336$ and rises to {own(d, 720)} at $L=720$.",
+           all(value(d, "CoDeF", a) > value(d, "CoDeF", b) for a, b in ((48, 96), (96, 192), (192, 336), (720, 336))))
 expect(EXPERIMENTS, "CoDeF is second at $L=48$ and last at every longer window, while PatchTST has the lowest error from $L=96$ on.",
-       [place("ETTm1", n) for n in lengths] == [2, 5, 5, 5, 5] and all(min(["CoDeF", *others], key=lambda m: at("ETTm1", m, n)) == "PatchTST" for n in lengths[1:]))
-epochs = [int(curve["ETTm1", "CoDeF"][n][1]) for n in lengths[1:]]
-expect(EXPERIMENTS, f"lowest after {WORDS[epochs[0]]} epochs at $L=96$, after {WORDS[epochs[1]]} at $L=192$ and after {WORDS[epochs[2]]} at $L=336$ and $L=720$.", epochs[2] == epochs[3])
-expect(EXPERIMENTS, f"at $L=96$ the default is {f(100 * (at('ETTm1', 'CoDeF', 96) / bench['ETTm1', 96]['CoDeF'][0] - 1))}\\% worse than the tuned configuration of Table~\\ref{{tab:full}}.")
-expect(DISCUSSION, "With its default configuration CoDeF falls behind four baselines on ETTm1 once the window reaches 96 steps", all(place("ETTm1", n) == 5 for n in lengths[1:]))
+       [len(before("ETTm1", n)) for n in lengths] == [1, 4, 4, 4, 4] and all(min(["CoDeF", *others], key=lambda m: value("ETTm1", m, n)) == "PatchTST" for n in lengths[1:]))
+expect(EXPERIMENTS, "It is second to TimeMixer at $L=96$, third at $L=48$, $L=192$ and $L=336$, and level with S-Mamba in the last place at $L=720$.",
+       [len(before("Weather", n)) for n in lengths] == [2, 1, 2, 2, 4] and before("Weather", 96) == {"TimeMixer"} and value("Weather", "CoDeF", 720) / value("Weather", "S-Mamba", 720) < 1.003)
+by_mae = {(d, n): sum(value(d, m, n, "mae") < value(d, "CoDeF", n, "mae") for m in others) for d in studied for n in lengths}
+expect(EXPERIMENTS, "By MAE the ranks are the same, except that CoDeF is fourth at $L=96$ on ETTm1 and at $L=720$ on Weather.",
+       {k: v for k, v in by_mae.items() if v != len(before(*k))} == {("ETTm1", 96): 3, ("Weather", 720): 3})
+rival, tuned_one = value("Weather", "TimeMixer", 96), bench["Weather", 96]["CoDeF"][0]
+expect(EXPERIMENTS, f"TimeMixer reaches {f(rival, 3)} on Weather at this length and is ahead of the tuned configuration ({f(tuned_one, 3)}) as well.", rival < tuned_one)
+expect(EXPERIMENTS, "On both datasets the error of CoDeF rises from $L=336$ to $L=720$.", all(value(d, "CoDeF", 720, e) > value(d, "CoDeF", 336, e) for d in studied for e in ("mse", "mae")))
+epochs = {d: [int(study[d, "CoDeF"][n]["best_epoch"] or 0) for n in lengths] for d in studied}
+expect(EXPERIMENTS, f"The validation loss is lowest after {epochs['ETTm1'][0]} epochs on ETTm1 and {epochs['Weather'][0]} on Weather at $L=48$, but after only 2 or 3 epochs from $L=192$ on",
+       {e for d in studied for e in epochs[d][2:]} == {2, 3})
+worse = [100 * (value(d, "CoDeF", 96) / bench[d, 96]["CoDeF"][0] - 1) for d in studied]
+expect(EXPERIMENTS, f"At $L=96$ the default is {f(worse[0])}\\% worse than the tuned configuration of Table~\\ref{{tab:full}} on ETTm1 and {f(worse[1])}\\% worse on Weather.")
+gains = [1 - value(d, "CoDeF", n, "mse_all_windows") / value(d, "CoDeF", n) for d in studied for n in lengths]
+expect(EXPERIMENTS, "Including the test windows that its loader leaves out would lower the MSE of CoDeF by less than 0.6\\% and change only the rank at $L=720$ on Weather.",
+       0 < min(gains) and max(gains) < 0.006 and [(d, n) for d in studied for n in lengths if before(d, n) != before(d, n, "mse_all_windows")] == [("Weather", 720)])
+expect(DISCUSSION, "With its default configuration CoDeF falls behind four baselines on ETTm1 once the window reaches 96 steps, and on Weather it trails TimeMixer at every length",
+       all(before("ETTm1", n) == set(others) for n in lengths[1:]) and all("TimeMixer" in before("Weather", n) for n in lengths))
+
+# ------------------------------------------------------- cost: accuracy and scaling
 tasks = {"ETTm1": 96, "Weather": 96, "CESNET": 96, "ECL": 336}
 error = lambda d, m: float(cost[d, m]["converged_mse"]) if m == "CoDeF" else bench[d, tasks[d]][m][0]
 profile = lambda d, m: (latency(d, m), float(cost[d, m]["peak_infer_vram_mb"]), error(d, m))

@@ -62,7 +62,7 @@ As a control we keep, for the 40 settings without PEMS, the trial with the lowes
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_margins.pdf}
-\caption{Error of CoDeF (test-selected) relative to the best baseline in each of the 48 settings. Within a dataset, horizons run from short (top) to long (bottom). Blue: lower error than every baseline. Orange: at least one baseline is better.}
+\caption{Error of CoDeF (test-selected) relative to the best baseline in each of the 48 settings. Within a dataset, horizons run from short (top) to long (bottom). Red: lower error than every baseline. Grey: at least one baseline is better.}
 \label{fig:margins}
 \end{figure}
 
@@ -169,13 +169,15 @@ Fig.~\ref{fig:sensitivity} varies five hyperparameters around the tuned configur
 \begin{figure}[t]
 \centering
 \includegraphics{figures/fig_lookback.pdf}
-\caption{MSE on ETTm1 at $H=96$ for five look-back lengths. CoDeF uses its default configuration at every length, so its value at $L=96$ differs from Table~\ref{tab:full}. The baselines come from separate runs with the same data split. Each point is one run.}
+\caption{MSE at $H=96$ for five look-back lengths on ETTm1 and Weather. CoDeF uses its default configuration at every length, so its values at $L=96$ differ from Table~\ref{tab:full}. The baselines come from separate runs with the same data splits. Each point is one run.}
 \label{fig:lookback}
 \end{figure}
 
-Fig.~\ref{fig:lookback} varies the look-back length at $H=96$. CoDeF keeps its default configuration (\ref{app:space}) at every length, so only the amount of history changes. The tuned configuration is not used here, because it was selected by test error at $L=96$. The baselines run with the settings of their own scripts. They include TimeMixer \cite{wang2024timemixer}, which is not part of the main comparison. The runs of CoDeF were made on a CPU. To check this setup we repeated the reference run of Fig.~\ref{fig:sensitivity} on ETTm1. Its MSE of 0.340 lies within the range of the three GPU runs (0.335 to 0.340).
+Fig.~\ref{fig:lookback} varies the look-back length on ETTm1 and Weather at $H=96$. CoDeF keeps the default configuration of each dataset (\ref{app:space}) at every length, so only the amount of history changes. The tuned configurations are not used here, because they were selected by test error at $L=96$. The baselines run with the settings of their own scripts, which halve the learning rate of TimeMixer from $L=336$ on and that of S-Mamba on Weather from $L=192$ on. TimeMixer \cite{wang2024timemixer} is not part of the main comparison. The errors of the other three at $L=96$ differ from Table~\ref{tab:full} by up to 12.3\% (S-Mamba on Weather), so values of the two experiments should not be mixed. The runs of CoDeF were made on a CPU. To check this setup we repeated the reference run of Fig.~\ref{fig:sensitivity} on ETTm1. Its MSE of 0.340 lies within the range of the three GPU runs (0.335 to 0.340).
 
-All five models improve up to $L=192$ and change by at most 3\% beyond it. The MSE of CoDeF falls from 0.428 at $L=48$ to 0.321 at $L=336$ and rises to 0.333 at $L=720$. CoDeF is second at $L=48$ and last at every longer window, while PatchTST has the lowest error from $L=96$ on. One likely reason is overfitting. The validation loss of CoDeF is lowest after seven epochs at $L=96$, after three at $L=192$ and after two at $L=336$ and $L=720$. A smaller learning rate or a smaller model may help at long windows, but this has not been tested. The result on ETTm1 also depends on tuning: at $L=96$ the default is 7.1\% worse than the tuned configuration of Table~\ref{tab:full}. \authornote{Weather is being computed and ECL needs a GPU. Add both to Fig.~\ref{fig:lookback}.}
+On ETTm1 all five models improve up to $L=192$ and change by at most 3\% beyond it. The MSE of CoDeF falls from 0.428 at $L=48$ to 0.321 at $L=336$ and rises to 0.333 at $L=720$. CoDeF is second at $L=48$ and last at every longer window, while PatchTST has the lowest error from $L=96$ on. On Weather the MSE of CoDeF falls from 0.210 at $L=48$ to 0.160 at $L=336$ and rises to 0.172 at $L=720$. It is second to TimeMixer at $L=96$, third at $L=48$, $L=192$ and $L=336$, and level with S-Mamba in the last place at $L=720$. By MAE the ranks are the same, except that CoDeF is fourth at $L=96$ on ETTm1 and at $L=720$ on Weather. Including the test windows that its loader leaves out would lower the MSE of CoDeF by less than 0.6\% and change only the rank at $L=720$ on Weather.
+
+On both datasets the error of CoDeF rises from $L=336$ to $L=720$. One possible reason is overfitting. The validation loss is lowest after 13 epochs on ETTm1 and 12 on Weather at $L=48$, but after only 2 or 3 epochs from $L=192$ on, while the training loss keeps falling. A smaller learning rate or a smaller model may help at long windows, but this has not been tested. The results also depend on tuning. At $L=96$ the default is 7.1\% worse than the tuned configuration of Table~\ref{tab:full} on ETTm1 and 4.1\% worse on Weather. TimeMixer reaches 0.163 on Weather at this length and is ahead of the tuned configuration (0.168) as well. \authornote{ECL needs a GPU. Add it to Fig.~\ref{fig:lookback} as a third panel.}
 
 \subsection{Computational cost}
 \label{sec:cost}
