@@ -30,6 +30,7 @@ WIDTH = 6.48  # inches, text width of elsarticle 3p
 COLORS = {"CoDeF": "#e64b35", "TimeBridge": "#4dbbd5", "S-Mamba": "#3c5488", "TimeMixer": "#e18727", "PatchTST": "#00a087", "iTransformer": "#8491b4",
           "Crossformer": "#b09c85", "DLinear": "#7e6148"}
 CODEF = COLORS["CoDeF"]
+MARKERS = {"CoDeF": ("o", 5.4), "S-Mamba": ("v", 5.0), "TimeMixer": ("D", 4.2), "PatchTST": ("*", 7.0), "iTransformer": ("^", 5.0)}  # shape and size in points
 BUBBLE_AREA = 1000  # square points per GB
 
 DATASETS = ["ETTh1", "ETTh2", "ETTm1", "ETTm2", "Weather", "ECL", "Exchange", "Solar", "Illness", "CESNET", "PEMS03", "PEMS08"]
@@ -281,6 +282,39 @@ def fig_efficiency():
     save(fig, "fig_efficiency.pdf")
 
 
+def fig_lookback():
+    """MSE against the look-back length. A dataset gets a panel once data/lookback.csv has all lengths for CoDeF."""
+    lengths, order = [48, 96, 192, 336, 720], ["CoDeF", "S-Mamba", "TimeMixer", "PatchTST", "iTransformer"]
+    curves = defaultdict(dict)
+    for r in read("lookback.csv"):
+        curves[r["dataset"], r["model"]][int(r["seq_len"])] = float(r["mse"])
+    datasets = [d for d in ("ETTm1", "Weather", "ECL") if sorted(curves[d, "CoDeF"]) == lengths]
+    if not datasets:
+        print("fig_lookback.pdf not written: data/lookback.csv has no complete curve of CoDeF")
+        return
+    fig, axes = plt.subplots(1, len(datasets), figsize=(WIDTH, 2.4), squeeze=False)
+    fig.subplots_adjust(left=0.072, right=0.995, top=0.905, bottom=0.27, wspace=0.17)
+    for ax, dataset in zip(axes[0], datasets):
+        for m in order[1:] + order[:1]:
+            marker, size = MARKERS[m]
+            mine = m == "CoDeF"
+            ax.plot(range(len(lengths)), [curves[dataset, m][n] for n in lengths], color=COLORS[m], marker=marker, ms=size, mec="white", mew=0.4,
+                    lw=2.0 if mine else 1.1, zorder=5 if mine else 3, label=m)
+        ax.set_xticks(range(len(lengths)), [str(n) for n in lengths])
+        ax.set_xlim(-0.25, len(lengths) - 0.75)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+        ax.yaxis.set_major_formatter("{x:.2f}")
+        framed(ax)
+        ax.set_title(dataset, fontweight="bold", pad=5)
+        ax.set_xlabel("Look-back length", fontweight="bold", color="#262626", fontsize=7, labelpad=3)
+    axes[0][0].set_ylabel("MSE", fontweight="bold", color="#262626", labelpad=3)
+    lines = {line.get_label(): line for line in axes[0][0].get_lines()}
+    legend = fig.legend(handles=[lines[m] for m in order], loc="lower center", bbox_to_anchor=(0.53, 0.0), ncol=len(order), frameon=False, fontsize=7.5,
+                        columnspacing=1.8, handletextpad=0.5, handlelength=2.2)
+    legend.get_texts()[0].set_fontweight("bold")
+    save(fig, "fig_lookback.pdf")
+
+
 def fig_scaling():
     rows = read("channel_scaling.csv")
     order = ["CoDeF", "TimeBridge", "iTransformer", "PatchTST", "Crossformer"]
@@ -357,6 +391,7 @@ if __name__ == "__main__":
     fig_ranks()
     fig_margins()
     fig_sensitivity()
+    fig_lookback()
     fig_efficiency()
     fig_scaling()
     fig_mechanism()

@@ -44,6 +44,8 @@ python scripts/check_numbers.py
 
 `check_numbers.py` recomputes the statements in the text from `data/` and looks for them in the source. It lists each sentence that no longer matches, which helps after new experiments.
 
+`lookback.csv` is a mixture: the export replaces the rows of CoDeF with those of `output/lookback/CoDeF.tsv`, if that file exists. The rows of the other models come from separate earlier runs with the same data splits and the same error measure (one seed, 15 epochs).
+
 Three files in `data/` do not come from the export:
 
 - `published_l96.csv`: values copied from the S-Mamba and TimePro papers.
@@ -63,7 +65,6 @@ Experiments:
 3. The baseline errors have no logs and no stated source, and some differ strongly from published values (Appendix F). Rerun or document them. Add TimesNet and forecasters based on diffusion or mixtures of experts.
 4. The reference and the variants of the ablation differ in attention heads and numerical precision, and most variants have one seed (Section 5.6).
 5. Three controls are missing: a homogeneous denoiser of the same size, a residual branch trained by regression without diffusion, and a branch without any path between variables. They decide whether the paper can claim a benefit of specialized experts, of diffusion and of relations between variables (Section 6.4). Run them on ECL, Solar and PEMS with several seeds.
-
 6. The timed configuration of CoDeF is an intermediate one with a higher MSE than the main table, and TimeBridge beats it in time, memory and MSE on all four tasks (Section 5.8). Time the final configurations on the A100.
 
 Text:

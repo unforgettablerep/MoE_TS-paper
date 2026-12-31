@@ -6,7 +6,8 @@ Only reads the code repository. Run it again after new experiments, then run
 build_tables.py, build_figures.py and check_numbers.py. Three files in data/ are
 not produced here: published_l96.csv (copied from the baseline papers),
 selection_protocols.csv (copied from the experiment notes of the code repository)
-and untrained_parameters.csv (written by check_untrained_modules.py).
+and untrained_parameters.csv (written by check_untrained_modules.py). In
+lookback.csv only the rows of CoDeF are replaced.
 """
 import csv
 import glob
@@ -131,6 +132,23 @@ def efficiency(root):
     write("codef_candidates.csv", ["dataset", "horizon", "candidate", "timed_in_table", "routing_mode", "variate_rank", "diff_steps", "sample_num", "nfe", "infer_ms_per_batch", "test_mse"], rows)
 
 
+def lookback(root):
+    """Take the results of scripts/increasing_lookback/run-lookback.sh for CoDeF; the other models keep their stored values."""
+    source = os.path.join(root, "output/lookback/CoDeF.tsv")
+    if not os.path.exists(source):
+        print("lookback.csv: unchanged, no output/lookback/CoDeF.tsv")
+        return
+    with open(os.path.join(DATA, "lookback.csv"), encoding="utf-8") as fh:
+        header, *stored = list(csv.reader(fh))
+    new = {}
+    for r in sorted(tsv(source), key=lambda r: r["timestamp"]):
+        if r["status"].startswith("ok") and r["pred_len"] == "96" and r["dataset"] in {row[0] for row in stored}:
+            new[r["dataset"], r["seq_len"]] = [r["dataset"], "CoDeF", r["seq_len"], r["pred_len"], r["mse"], r["mae"], "lookback_tsv"]
+    kept = [row for row in stored if row[1] != "CoDeF" or (row[0], row[2]) not in new]
+    order = {row[0]: i for i, row in reversed(list(enumerate(stored)))}
+    write("lookback.csv", header, sorted(kept + list(new.values()), key=lambda row: (order[row[0]], row[1] != "CoDeF", int(row[2]) if row[1] == "CoDeF" else 0)))
+
+
 def mechanism(root):
     book = openpyxl.load_workbook(os.path.join(root, "output/mechanism/mechanism_metrics.xlsx"), data_only=True)
     stats = {r[0]: r for r in book["Regime Fingerprints"].iter_rows(min_row=2, values_only=True)}
@@ -151,5 +169,5 @@ def case_study(root):
 if __name__ == "__main__":
     source_root = sys.argv[1]
     ablation(source_root, benchmark(source_root))
-    for step in (sensitivity, efficiency, mechanism, case_study):
+    for step in (sensitivity, efficiency, lookback, mechanism, case_study):
         step(source_root)
