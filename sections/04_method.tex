@@ -152,7 +152,7 @@ where $\zeta$ is a small network whose output layer starts at zero, $\gamma$ is 
 \vw(t)=\operatorname{softmax}\bigl((\bm\ell+\xi(\mathbf e(t)))/\tau\bigr),
 \label{eq:stepgate}
 \end{equation}
-with a second small network $\xi$ whose output layer starts at zero. Besides this soft mixture the model offers sparse routing, in which the softmax runs over the two largest scores and gradients pass through the soft weights by a straight-through estimator \cite{bengio2013ste}.
+with a second small network $\xi$ whose output layer starts at zero. Besides this soft mixture the model offers sparse routing, in which the softmax runs over the two largest scores and gradients pass through the soft weights by a straight-through estimator \cite{liu2023straight}.
 
 \subsection{Bounded residual path}
 \label{sec:bounded}
@@ -184,7 +184,7 @@ $\loss_{\mathrm{base}}$ is the mean squared error of the base forecast on the st
 
 $\loss_{\mathrm{pat}}$ compares pattern statistics of the one-step forecast with those of the target: the first step and the first differences for trend, the amplitude and complex spectra for periodicity, the correlation matrix for cross-variate structure, and a peak-weighted absolute error for bursts. The four terms are weighted by the routing weights averaged over the batch.
 
-$\loss_{\mathrm{critic}}$ is an optional adversarial term used only in training. Four small critics with spectral normalization \cite{miyato2018spectral} look at the same four aspects and are trained with a hinge loss \cite{lim2017geometric}. The forecaster matches their intermediate features on real and predicted windows \cite{salimans2016improved}, with or without an additional relativistic hinge term \cite{jolicoeur2019relativistic}. The weight $\lambda_{\mathrm c}$ is zero for two epochs and then rises to its final value over three epochs.
+$\loss_{\mathrm{critic}}$ is an optional adversarial term used only in training. Four small critics with spectral normalization \cite{miyato2018spectral} look at the same four aspects and are trained with a hinge loss \cite{lim2017geometric}. The forecaster matches their intermediate features on real and predicted windows \cite{kong2020hifigan}, with or without an additional relativistic hinge term \cite{jolicoeur2019relativistic}. The weight $\lambda_{\mathrm c}$ is zero for two epochs and then rises to its final value over three epochs.
 
 $\loss_{\mathrm{credit}}$ trains the routing. For each window it passes the output of every expert in the last block alone through the output layer, measures its squared error $\delta_e$ against the velocity target, and pulls the step weights towards the experts with smaller error,
 \begin{equation}
@@ -196,7 +196,7 @@ where $\kappa$ is the standard deviation of the four errors and no gradient flow
 \subsection{Inference and complexity}
 \label{sec:inference}
 
-Algorithm~\ref{alg:codef} summarizes training and inference. A forecast averages $M$ reverse trajectories. They start from antithetic pairs $\pm\eta\veps$ \cite{hammersley1956antithetic}, which cancels the part of the output that is odd in the noise, and take $K$ DDIM steps on a uniform grid. The number of denoiser evaluations is $K\times M$, with $M=4$ and $K\in\{2,4,8\}$ in the main experiments. The base module and the context encoder run once per window, and critics and auxiliary losses are not needed.
+Algorithm~\ref{alg:codef} summarizes training and inference. A forecast averages $M$ reverse trajectories. They start from antithetic pairs $\pm\eta\veps$ \cite{jia2026antithetic}, which cancels the part of the output that is odd in the noise, and take $K$ DDIM steps on a uniform grid. The number of denoiser evaluations is $K\times M$, with $M=4$ and $K\in\{2,4,8\}$ in the main experiments. The base module and the context encoder run once per window, and critics and auxiliary losses are not needed.
 
 For a batch of one window, one denoiser block costs $O(C(H^2+Hd+Rd+d^2)+Rd^2)$ operations. The term $H^2$ comes from the spectral expert. The cost is linear in the number of variables, and apart from the input layer of the sequence encoder no parameter count depends on $C$.
 

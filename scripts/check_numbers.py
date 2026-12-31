@@ -124,7 +124,7 @@ first_mse, top_mse = count["all", 0]
 first_mae, top_mae = count["all", 1]
 expect(ABSTRACT, f"the lowest MSE in {first_mse} settings and the best mean MSE rank among eight models ({f(rank44[0]['CoDeF'], 2)})",
        rank44[0]["CoDeF"] == min(rank44[0].values()))
-expect(ABSTRACT, f"the mean MSE rank over {len(ranked_core)} settings moves from {f(rank36[0]['CoDeF'], 2)} to {f(val_rank[0], 2)}")
+expect(ABSTRACT, f"its mean MSE rank over {len(ranked_core)} settings moves from {f(rank36[0]['CoDeF'], 2)} to {f(val_rank[0], 2)}")
 expect(EXPERIMENTS, f"it has the lowest MSE in {first_mse} cases and is among the two best models in {top_mse}. For MAE the counts are {first_mae} and {top_mae}.")
 expect(CONCLUSION, f"the lowest MSE in {first_mse} of {len(cells)} settings and the best mean rank among eight models")
 expect(CONCLUSION, f"the mean MSE rank over {len(ranked_core)} settings is {f(val_rank[0], 2)}, and only two of the seven baselines remain significantly worse")
@@ -257,8 +257,9 @@ expect(EXPERIMENTS, f"the validation loss prefers no normalization ({f(val('illn
        f"but the test MSE is then {f(val('illness_36_error_without_normalization', 'mse'), 2)} instead of {f(val('illness_36_error_with_normalization', 'mse'), 2)}")
 moved = val_rank[0] - rank36[0]["CoDeF"]
 order36 = sorted(rank36[0].values())
-expect(DISCUSSION, f"the mean MSE rank of CoDeF moves by {f(moved)} positions between them, about twice the distance between the second and the fifth model",
+expect(DISCUSSION, f"On the same 36 settings the mean MSE rank of CoDeF moves by {f(moved)} positions between the two criteria, about twice the distance between the second and the fifth model",
        1.75 < moved / (order36[4] - order36[1]) < 2.25)
+expect(INTRO, f"the mean MSE rank over {len(ranked_core)} settings moves from {f(rank36[0]['CoDeF'], 2)} to {f(val_rank[0], 2)}")
 
 # ---------------------------------------------------------------------- ablation
 cell = defaultdict(dict)
@@ -278,15 +279,33 @@ rerun = {v: {d: 100 * (cell[v][d, 96] / seed_means[d][0] - 1) for d in hardware 
 main_variants = [v for v, _ in bt.VARIANTS]
 
 residual, gate = tuned["no_diffusion"], tuned["no_res_gate_sigma"]
-expect(ABSTRACT, f"Removing the residual branch raises MSE by {f(residual['ECL', 96], 0)}\\% at horizon 96", f(residual["ECL", 96], 0) == f(rerun["no_diffusion"]["ECL"], 0))
-expect(DISCUSSION, f"removing the branch raises the MSE by {f(residual['ECL', 96], 0)}\\% at $H=96$")
+branch_same = f(residual["ECL", 96], 0) == f(rerun["no_diffusion"]["ECL"], 0)
+expect(ABSTRACT, f"Removing the residual branch raises the mean squared error (MSE) by {f(residual['ECL', 96], 0)}\\% at horizon 96 on electricity data with 321 variables", branch_same)
+expect(INTRO, f"the MSE on electricity data with 321 variables rises by {f(residual['ECL', 96], 0)}\\% at $H=96$", branch_same)
+expect(DISCUSSION, f"removing the branch raises the MSE by {f(residual['ECL', 96], 0)}\\% at $H=96$, many times the variation between seeds, whereas on ETTm1 and Weather the branch changes little",
+       branch_same and rerun["no_diffusion"]["ECL"] > 20 * spread["ECL"] and all(abs(rerun["no_diffusion"][d]) < 2 * spread[d] for d in ("ETTm1", "Weather")))
 expect(EXPERIMENTS, f"Removing it raises MSE by {f(np.mean(list(residual.values())))}\\% on average against the tuned reference, with higher error in {WORDS[sum(x > 0 for x in residual.values())]} of twelve settings. "
-       f"The effect is concentrated on ECL ({f(residual['ECL', 96])}\\% at $H=96$ and {f(residual['ECL', 336])}\\% at $H=336$) and on Exchange at $H=336$ ({f(residual['Exchange', 336])}\\%). "
+       f"The largest changes are those on ECL ({f(residual['ECL', 96])}\\% at $H=96$ and {f(residual['ECL', 336])}\\% at $H=336$) and the uncertain one on Exchange at $H=336$ ({f(residual['Exchange', 336])}\\%). "
        f"On the same hardware the ECL result is confirmed at {f(rerun['no_diffusion']['ECL'])}\\%. CESNET changes by {f(rerun['no_diffusion']['CESNET'])}\\%, about one standard deviation between seeds",
-       0.75 < rerun["no_diffusion"]["CESNET"] / spread["CESNET"] < 1.25 and rerun["no_diffusion"]["ETTm1"] < 0 and rerun["no_diffusion"]["Weather"] < 0)
-expect(EXPERIMENTS, f"Removing both raises MSE by {f(np.mean(list(gate.values())))}\\% on average, with higher error in {WORDS[sum(x > 0 for x in gate.values())]} of twelve settings and an increase of "
-       f"{f(gate['Exchange', 336])}\\% on Exchange at $H=336$. On the same hardware the increase is {f(rerun['no_res_gate_sigma']['ETTm1'])}\\% on ETTm1, "
-       f"{WORDS[round(rerun['no_res_gate_sigma']['ETTm1'] / spread['ETTm1'])]} times the seed standard deviation, and {f(rerun['no_res_gate_sigma']['CESNET'])}\\% on CESNET.")
+       0.75 < rerun["no_diffusion"]["CESNET"] / spread["CESNET"] < 1.25 and rerun["no_diffusion"]["ETTm1"] < 0 and rerun["no_diffusion"]["Weather"] < 0
+       and set(sorted(residual, key=residual.get)[-3:]) == {("ECL", 96), ("ECL", 336), ("Exchange", 336)})
+expect(EXPERIMENTS, f"Removing both raises MSE by {f(np.mean(list(gate.values())))}\\% on average, with higher error in {WORDS[sum(x > 0 for x in gate.values())]} of twelve settings. "
+       f"The largest increase, {f(gate['Exchange', 336])}\\% on Exchange at $H=336$, falls under the caution above. On the same hardware the increase is {f(rerun['no_res_gate_sigma']['ETTm1'])}\\% on ETTm1, "
+       f"{WORDS[round(rerun['no_res_gate_sigma']['ETTm1'] / spread['ETTm1'])]} times the seed standard deviation, and {f(rerun['no_res_gate_sigma']['CESNET'])}\\% on CESNET.", max(gate, key=gate.get) == ("Exchange", 336))
+unbounded = {c: 100 * (cell["no_res_gate_sigma"][c] / cell["no_diffusion"][c] - 1) for c in grid}
+harmful = [unbounded[d, h] for d in ("ETTm1", "Exchange") for h in (96, 336)]
+helpful = [unbounded[d, h] for d in ("Weather", "ECL", "Solar") for h in (96, 336)]
+smallest = sorted({d for d, _ in grid}, key=lambda d: float(mechanism[d]["gate_mean"]))[:2]
+expect(EXPERIMENTS, "On ETTm1 and Exchange, the datasets of this table with the smallest gates (Section \\ref{sec:mechanism}), the correction without bounds is worse than no correction at both horizons, "
+       f"by {f(min(harmful), 0)}\\% to {f(max(harmful), 0)}\\%. On Weather, ECL and Solar it is better than none.", min(harmful) > 0 and max(helpful) < 0 and set(smallest) == {"ETTm1", "Exchange"})
+expect(ABSTRACT, "on two other datasets a correction without scale and gate is worse than none", min(harmful) > 0)
+expect(INTRO, "on ETTm1 and Exchange, a correction without scale and gate is worse than no correction at all", min(harmful) > 0)
+expect(DISCUSSION, "on ETTm1 and Exchange a correction without bounds is worse than none", min(harmful) > 0)
+exchange336 = {v: tuned[v]["Exchange", 336] for v in main_variants}
+raised, level = [x for x in exchange336.values() if x > 1], [x for x in exchange336.values() if x <= 1]
+expect(EXPERIMENTS, f"{WORDS[len(raised)].capitalize()} of the same ten variants raise the MSE there by {f(min(raised), 0)}\\% to {f(max(raised), 0)}\\%, the other {WORDS[len(level)]} leave it within 1\\%, "
+       "and removing the spectral or the burst expert costs more than removing the whole branch.",
+       len(exchange336) == 10 and max(map(abs, level)) < 1 and min(exchange336["no_spectral_expert"], exchange336["no_burst_expert"]) > exchange336["no_diffusion"])
 experts = ["no_trend_expert", "no_spectral_expert", "no_variate_expert", "no_burst_expert"]
 inner = [*experts, "no_regime_prior", "uniform_experts"]
 worst = max(rerun[v][d] for v in inner for d in ("ETTm1", "Weather", "CESNET"))
@@ -297,6 +316,13 @@ expect(EXPERIMENTS, f"On Weather all of them are better than the rerun, by up to
 ecl_experts = sorted((rerun[v]["ECL"], v) for v in experts)
 expect(EXPERIMENTS, f"where the seed standard deviation is {f(spread['ECL'], 2)}\\%, removing a single expert raises MSE by between {f(ecl_experts[0][0])}\\% and {f(ecl_experts[-1][0])}\\%, "
        "with the largest values for the cross-variate and the spectral expert", {v for _, v in ecl_experts[-2:]} == {"no_variate_expert", "no_spectral_expert"})
+expect(EXPERIMENTS, "single experts contribute at most 1\\% on the same hardware", max(x for v in experts for x in rerun[v].values()) < 1.005)
+expect(ABSTRACT, "On identical hardware no single expert contributes more than 1\\%, and learned routing is no better than equal weights.",
+       max(x for v in experts for x in rerun[v].values()) < 1.005 and all(x < spread[d] for d, x in rerun["uniform_experts"].items()))
+expect(DISCUSSION, "Removing the cross-variate expert alone costs only about 1\\% on ECL", 0.5 < rerun["no_variate_expert"]["ECL"] < 1.5)
+expect(DISCUSSION, f"equal weights change the MSE on ECL by only {f(rerun['uniform_experts']['ECL'])}\\%")
+expect(DISCUSSION, f"The gate opens widest on CESNET, where removing the branch raises the MSE by only {f(rerun['no_diffusion']['CESNET'])}\\% on the same hardware.",
+       max(mechanism, key=lambda d: float(mechanism[d]["gate_mean"])) == "CESNET")
 expect(EXPERIMENTS, f"These changes are small next to the {f(rerun['no_diffusion']['ECL'])}\\% for the whole branch.")
 expect(EXPERIMENTS, f"Uniform weights change MSE on ECL by only {f(rerun['uniform_experts']['ECL'])}\\%, less than the switch from soft to top-2 routing ({f(rerun['topk_routing']['ECL'])}\\%).")
 rest = [x for v in ("no_critics_only", "no_expert_critics", "replace_rectified_flow", "no_expert_t_schedule") for x in rerun[v].values()]
@@ -304,6 +330,13 @@ expect(EXPERIMENTS, f"by between $-{f(-min(rest))}\\%$ and $+{f(max(rest))}\\%$,
 shield, shield_tuned = rerun["coupled_encoder"], tuned["coupled_encoder"]
 expect(EXPERIMENTS, f"the MSE then falls on Weather ({f(-shield['Weather'])}\\%), CESNET ({f(-shield['CESNET'])}\\%) and ECL ({f(-shield['ECL'])}\\%) and rises on ETTm1 ({f(shield['ETTm1'])}\\%). "
        f"Against the tuned reference it rises on Solar ({f(shield_tuned['Solar', 96])}\\%) and Exchange ({f(shield_tuned['Exchange', 96])}\\%)")
+expect(DISCUSSION, "The residual branch of CoDeF lowers the MSE from {} to {} at $H=96$ and from {} to {} at $H=336$.".format(
+    *(f(cell[v]["ECL", h], 3) for h in (96, 336) for v in ("no_diffusion", "full_reference"))))
+inverted = [bench["ECL", h]["iTransformer"][0] for h in (96, 336)]
+expect(DISCUSSION, "It starts from a weaker forecast and comes close to iTransformer but not ahead of it ({} and {} at the same horizons in our tables).".format(*(f(x, 3) for x in inverted)),
+       all(x < reference["ECL", h] < 1.05 * x < cell["no_diffusion"]["ECL", h] for x, h in zip(inverted, (96, 336))))
+expect(DISCUSSION, "Solar, the only other dataset with more than 100 variables in the ablation,", {d for d, _ in grid} == {"ETTm1", "Exchange", "Weather", "ECL", "Solar", "CESNET"})
+expect(DISCUSSION, "is better on three of four datasets on the same hardware", sum(x < 0 for x in rerun["coupled_encoder"].values()) == 3 and len(rerun["coupled_encoder"]) == 4)
 final = {c: bench[c]["CoDeF"][0] for c in grid}
 beaten = [cell[v]["Solar", h] < reference["Solar", h] for v in main_variants for h in (96, 336)]
 expect(EXPERIMENTS, "Later trials lowered its reference errors by a further {}\\% and {}\\%, and {} of the {} runs of the first ten variants already beat the reference used here.".format(
@@ -374,6 +407,7 @@ low = sorted(band(d) for d in ("Illness", "CESNET"))
 expect(EXPERIMENTS, f"by about {f(band('ECL'), 0)}\\% on ECL and Solar, by {f(band('Weather'), 0)}\\% on Weather and by {f(low[0], 0)}\\% to {f(low[1], 0)}\\% on Illness and CESNET, and leaves Exchange and ETTm1 unchanged",
        f(band("ECL"), 0) == f(band("Solar"), 0) and all(abs(band(d)) < 0.5 for d in ("Exchange", "ETTm1")))
 upper = {d: max(band(d, "band_mid"), band(d, "band_high")) for d in mechanism}
+expect(DISCUSSION, f"It removes up to {f(max(band(d) for d in mechanism), 0)}\\% of the error in the lower third of the frequencies and less than 5\\% above it.", max(upper.values()) < 5)
 expect(EXPERIMENTS, f"In the upper two thirds the reductions stay below 5\\% everywhere and below 1\\% on {WORDS[sum(v < 1 for v in upper.values())]} datasets.", max(upper.values()) < 5)
 
 # -------------------------------------------------------------------- case study

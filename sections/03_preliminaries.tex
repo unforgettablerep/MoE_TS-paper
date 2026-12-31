@@ -60,4 +60,4 @@ and the deterministic DDIM update \cite{song2021ddim} moves the state from $t$ t
 
 \subsection{Mixture of experts}
 
-A mixture of experts computes $\sum_{e=1}^{E}w_e\,\mathcal E_e(\cdot)$ with non-negative weights that sum to one and are produced by a router \cite{jacobs1991moe,shazeer2017moe}. In a soft mixture all experts contribute. In a sparse mixture only the $k$ experts with the largest scores do.
+A mixture of experts computes $\sum_{e=1}^{E}w_e\,\mathcal E_e(\cdot)$ with non-negative weights that sum to one and are produced by a router \cite{shazeer2017moe}. In a soft mixture all experts contribute. In a sparse mixture only the $k$ experts with the largest scores do.
