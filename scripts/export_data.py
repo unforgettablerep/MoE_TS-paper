@@ -143,7 +143,8 @@ def lookback(root):
     new = {}
     for r in sorted(tsv(source), key=lambda r: r["timestamp"]):
         if r["status"].startswith("ok") and r["pred_len"] == "96" and r["dataset"] in {row[0] for row in stored}:
-            new[r["dataset"], r["seq_len"]] = [r["dataset"], "CoDeF", r["seq_len"], r["pred_len"], r["mse"], r["mae"], "lookback_tsv", ""]
+            values = {**r, "model": "CoDeF", "horizon": r["pred_len"], "source": "lookback_tsv"}
+            new[r["dataset"], r["seq_len"]] = [values.get(name, "") for name in header]
     kept = [row for row in stored if row[1] != "CoDeF" or (row[0], row[2]) not in new]
     order = {row[0]: i for i, row in reversed(list(enumerate(stored)))}
     write("lookback.csv", header, sorted(kept + list(new.values()), key=lambda row: (order[row[0]], row[1] != "CoDeF", int(row[2]) if row[1] == "CoDeF" else 0)))

@@ -44,7 +44,7 @@ python scripts/check_numbers.py
 
 `check_numbers.py` recomputes the statements in the text from `data/` and looks for them in the source. It lists each sentence that no longer matches, which helps after new experiments.
 
-`lookback.csv` is a mixture: the export replaces the rows of CoDeF with those of `output/lookback/CoDeF.tsv`, if that file exists. The rows of the other models come from separate earlier runs with the same data splits and the same error measure (one run each).
+`lookback.csv` is a mixture: the export replaces the rows of CoDeF with those of `output/lookback/CoDeF.tsv`, if that file exists. The rows of the other models come from separate earlier runs with the same data splits and the same error measure (one run each). `best_epoch` is the epoch with the lowest validation loss. `mse_all_windows` is the MSE of CoDeF over all test windows, while `mse` leaves out the last incomplete batch, as the test loader does.
 
 Three files in `data/` do not come from the export:
 
