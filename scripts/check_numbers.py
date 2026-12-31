@@ -372,6 +372,25 @@ span = lambda models, digits: "{} to {}".format(*(f(g(latency(d, m) for d in thr
 expect(EXPERIMENTS, f"a batch takes {span(['CoDeF'], 0)} ms, against {span(['TimeBridge', 'iTransformer', 'PatchTST'], 1)} ms for TimeBridge, iTransformer and PatchTST and {span(['TimesNet'], 0)} ms for TimesNet")
 expect(EXPERIMENTS, f"On ECL at $H=336$ CoDeF needs {f(latency('ECL', 'CoDeF'))} ms and {f(float(cost['ECL', 'CoDeF']['peak_infer_vram_mb']) / 1000)} GB, more than any other model.",
        all(latency("ECL", "CoDeF") > latency(d, m) and float(cost["ECL", "CoDeF"]["peak_infer_vram_mb"]) > float(r["peak_infer_vram_mb"]) for (d, m), r in cost.items() if d == "ECL" and m != "CoDeF"))
+curve = defaultdict(dict)
+for r in bt.read("lookback.csv"):
+    curve[r["dataset"], r["model"]][int(r["seq_len"])] = (float(r["mse"]), r["best_epoch"])
+lengths, others = [48, 96, 192, 336, 720], ["S-Mamba", "TimeMixer", "PatchTST", "iTransformer"]
+at = lambda d, m, n: curve[d, m][n][0]
+place = lambda d, n: 1 + sum(at(d, m, n) < at(d, "CoDeF", n) for m in others)
+gpu = [float(r["mse"]) for r in bt.read("sensitivity.csv") if (r["dataset"], r["horizon"], r["parameter"], r["value"]) == ("ETTm1", "96", "noise_scale", "0.1")]
+check = at("ETTm1", "CoDeF reference run", 96)
+expect(EXPERIMENTS, f"Its MSE of {f(check, 3)} lies within the range of the three GPU runs ({f(min(gpu), 3)} to {f(max(gpu), 3)}).", len(gpu) == 3 and min(gpu) <= check <= max(gpu))
+expect(EXPERIMENTS, "All five models improve up to $L=192$ and change by at most 3\\% beyond it.",
+       all(at("ETTm1", m, 48) > at("ETTm1", m, 96) > at("ETTm1", m, 192) and max(abs(at("ETTm1", m, n) / at("ETTm1", m, 192) - 1) for n in (336, 720)) < 0.03 for m in ["CoDeF", *others]))
+expect(EXPERIMENTS, f"The MSE of CoDeF falls from {f(at('ETTm1', 'CoDeF', 48), 3)} at $L=48$ to {f(at('ETTm1', 'CoDeF', 336), 3)} at $L=336$ and rises to {f(at('ETTm1', 'CoDeF', 720), 3)} at $L=720$.",
+       sorted(lengths, key=lambda n: at("ETTm1", "CoDeF", n))[0] == 336)
+expect(EXPERIMENTS, "CoDeF is second at $L=48$ and last at every longer window, while PatchTST has the lowest error from $L=96$ on.",
+       [place("ETTm1", n) for n in lengths] == [2, 5, 5, 5, 5] and all(min(["CoDeF", *others], key=lambda m: at("ETTm1", m, n)) == "PatchTST" for n in lengths[1:]))
+epochs = [int(curve["ETTm1", "CoDeF"][n][1]) for n in lengths[1:]]
+expect(EXPERIMENTS, f"lowest after {WORDS[epochs[0]]} epochs at $L=96$, after {WORDS[epochs[1]]} at $L=192$ and after {WORDS[epochs[2]]} at $L=336$ and $L=720$.", epochs[2] == epochs[3])
+expect(EXPERIMENTS, f"at $L=96$ the default is {f(100 * (at('ETTm1', 'CoDeF', 96) / bench['ETTm1', 96]['CoDeF'][0] - 1))}\\% worse than the tuned configuration of Table~\\ref{{tab:full}}.")
+expect(DISCUSSION, "With its default configuration CoDeF falls behind four baselines on ETTm1 once the window reaches 96 steps", all(place("ETTm1", n) == 5 for n in lengths[1:]))
 tasks = {"ETTm1": 96, "Weather": 96, "CESNET": 96, "ECL": 336}
 error = lambda d, m: float(cost[d, m]["converged_mse"]) if m == "CoDeF" else bench[d, tasks[d]][m][0]
 profile = lambda d, m: (latency(d, m), float(cost[d, m]["peak_infer_vram_mb"]), error(d, m))

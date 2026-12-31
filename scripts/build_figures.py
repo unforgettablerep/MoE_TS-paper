@@ -292,8 +292,9 @@ def fig_lookback():
     if not datasets:
         print("fig_lookback.pdf not written: data/lookback.csv has no complete curve of CoDeF")
         return
-    fig, axes = plt.subplots(1, len(datasets), figsize=(WIDTH, 2.4), squeeze=False)
-    fig.subplots_adjust(left=0.072, right=0.995, top=0.905, bottom=0.27, wspace=0.17)
+    width = WIDTH if len(datasets) > 1 else 5.0
+    fig, axes = plt.subplots(1, len(datasets), figsize=(width, 2.4), squeeze=False)
+    fig.subplots_adjust(left=0.467 / width, right=0.995, top=0.905, bottom=0.27, wspace=0.17)
     for ax, dataset in zip(axes[0], datasets):
         for m in order[1:] + order[:1]:
             marker, size = MARKERS[m]
@@ -310,7 +311,7 @@ def fig_lookback():
     axes[0][0].set_ylabel("MSE", fontweight="bold", color="#262626", labelpad=3)
     lines = {line.get_label(): line for line in axes[0][0].get_lines()}
     legend = fig.legend(handles=[lines[m] for m in order], loc="lower center", bbox_to_anchor=(0.53, 0.0), ncol=len(order), frameon=False, fontsize=7.5,
-                        columnspacing=1.8, handletextpad=0.5, handlelength=2.2)
+                        columnspacing=1.8 if len(datasets) > 1 else 1.2, handletextpad=0.5, handlelength=2.2)
     legend.get_texts()[0].set_fontweight("bold")
     save(fig, "fig_lookback.pdf")
 

@@ -163,6 +163,20 @@ In summary, the ablation supports the residual branch on ECL, the dataset with t
 
 Fig.~\ref{fig:sensitivity} varies five hyperparameters around the tuned configuration on four datasets with three seeds each. In 16 of the 20 sweeps the mean MSE varies by at most 1\%. Averaged over the datasets, the range is 2.9\% for the noise scale and at most 0.6\% for each of the other four. The noise scale matters mainly on ECL, where $\eta=0.75$ and $\eta=1$ raise the MSE by 4.7\% and 9.1\% over the value at $\eta=0.1$, while values between 0.1 and 0.5 are equivalent. At this horizon one or two reverse steps are as accurate as four or eight.
 
+\subsection{Length of the look-back window}
+\label{sec:lookback}
+
+\begin{figure}[t]
+\centering
+\includegraphics{figures/fig_lookback.pdf}
+\caption{MSE on ETTm1 at $H=96$ for five look-back lengths. CoDeF uses its default configuration at every length, so its value at $L=96$ differs from Table~\ref{tab:full}. The baselines come from separate runs with the same data split. Each point is one run.}
+\label{fig:lookback}
+\end{figure}
+
+Fig.~\ref{fig:lookback} varies the look-back length at $H=96$. CoDeF keeps its default configuration (\ref{app:space}) at every length, so only the amount of history changes. The tuned configuration is not used here, because it was selected by test error at $L=96$. The baselines run with the settings of their own scripts. They include TimeMixer \cite{wang2024timemixer}, which is not part of the main comparison. The runs of CoDeF were made on a CPU. To check this setup we repeated the reference run of Fig.~\ref{fig:sensitivity} on ETTm1. Its MSE of 0.340 lies within the range of the three GPU runs (0.335 to 0.340).
+
+All five models improve up to $L=192$ and change by at most 3\% beyond it. The MSE of CoDeF falls from 0.428 at $L=48$ to 0.321 at $L=336$ and rises to 0.333 at $L=720$. CoDeF is second at $L=48$ and last at every longer window, while PatchTST has the lowest error from $L=96$ on. One likely reason is overfitting. The validation loss of CoDeF is lowest after seven epochs at $L=96$, after three at $L=192$ and after two at $L=336$ and $L=720$. A smaller learning rate or a smaller model may help at long windows, but this has not been tested. The result on ETTm1 also depends on tuning: at $L=96$ the default is 7.1\% worse than the tuned configuration of Table~\ref{tab:full}. \authornote{Weather is being computed and ECL needs a GPU. Add both to Fig.~\ref{fig:lookback}.}
+
 \subsection{Computational cost}
 \label{sec:cost}
 
